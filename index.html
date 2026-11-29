@@ -12,6 +12,11 @@
 <script src="https://cdn.tailwindcss.com"></script>
 <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 <link rel="stylesheet" href="css/style.css">
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#0f766e">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Chi Tiêu">
 </head>
 <body>
 <div class="max-w-7xl mx-auto p-3 md:p-6">
@@ -132,5 +137,12 @@
   <!-- JS: nạp dữ liệu TRƯỚC, rồi mới nạp chức năng -->
   <script src="js/data.js"></script>
   <script src="js/app.js"></script>
+  <script>
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('./sw.js').catch(e => console.log('SW lỗi:', e));
+    });
+  }
+</script>
 </body>
 </html>
