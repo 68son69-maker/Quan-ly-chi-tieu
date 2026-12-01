@@ -124,16 +124,6 @@ body.locked{overflow:hidden}
   .quick{padding:12px 4px !important; font-size:12px !important}
 }
 
-/* ===== FIX DUT DIEM: NUT + LECH + THAO TAC NHANH BI CHE - 2026-12-01 ===== */
-/* NGUYEN NHAN CU: .bottom-nav cu con sot lai transform:translateX(-50%) + left:50% lam ca thanh nav bi keo lech sang trai 1 nua, nen nut + lech va noi dung bi che. */
-.bottom-nav{
-  left:0 !important; right:0 !important; transform:none !important;
-  max-width:480px !important; margin:0 auto !important;
-  display:grid !important; grid-template-columns:1fr 1fr 68px 1fr 1fr !important;
-  align-items:center !important; justify-items:center !important;
-  height:74px !important; padding:6px 6px calc(6px + env(safe-area-inset-bottom)) !important;
-  overflow:visible !important; box-sizing:border-box !important;
-}
 .bottom-nav .nav-item{height:100% !important; padding:0 !important}
 .bottom-nav .nav-fab{
   top:0 !important; margin-top:-32px !important;
@@ -158,4 +148,46 @@ html{ scroll-behavior:smooth; }
   .bottom-nav{ height:70px !important; grid-template-columns:1fr 1fr 60px 1fr 1fr !important; }
   .bottom-nav .nav-fab{ width:56px !important; height:56px !important; min-width:56px !important; margin-top:-28px !important; }
   .app-shell{ padding-bottom:124px !important; }
+}
+
+/* ===== FIX TAI THO (NOTCH) + NUT + LECH - 2026-12-01 ===== */
+/* Tai thỏ: chừa viền an toàn trên + dưới, không để header / bottom nav bị tai thỏ đè */
+body{
+  padding-top:env(safe-area-inset-top, 0px) !important;
+  padding-bottom:env(safe-area-inset-bottom, 0px) !important;
+}
+.app-shell{
+  padding-top:calc(14px + env(safe-area-inset-top, 0px)) !important;
+  padding-bottom:calc(170px + env(safe-area-inset-bottom, 0px)) !important;
+}
+/* Header né tai thỏ */
+.topbar{
+  padding-top:calc(6px + env(safe-area-inset-top, 0px)) !important;
+}
+/* Bottom nav: dùng flex + nút + căn giữa tuyệt đối, không dùng grid nữa để khỏi lệch */
+.bottom-nav{
+  position:fixed !important; left:50% !important; transform:translateX(-50%) !important;
+  right:auto !important; width:100% !important; max-width:480px !important; margin:0 !important;
+  display:flex !important; justify-content:space-around !important; align-items:flex-end !important;
+  height:calc(72px + env(safe-area-inset-bottom, 0px)) !important;
+  padding:8px 10px calc(10px + env(safe-area-inset-bottom, 0px)) !important;
+  overflow:visible !important; box-sizing:border-box !important;
+}
+.bottom-nav .nav-item{flex:1 !important; max-width:80px !important}
+/* Nút + căn giữa tuyệt đối theo thanh nav, không lệch theo cột grid nữa */
+.bottom-nav .nav-fab{
+  position:absolute !important; left:50% !important; top:0 !important;
+  transform:translate(-50%, -50%) !important; margin:0 !important;
+  width:60px !important; height:60px !important; min-width:60px !important;
+}
+.bottom-nav .nav-fab .fab-plus{transform:none !important; line-height:1 !important}
+/* Thêm cục đệm cuối trang để Thao tác nhanh không bị thanh dưới che */
+.app-shell::after{
+  content:""; display:block; height:calc(30px + env(safe-area-inset-bottom, 0px));
+}
+.quick-grid{margin-bottom:18px !important}
+@media (max-width:480px){
+  .bottom-nav{height:calc(68px + env(safe-area-inset-bottom, 0px)) !important}
+  .bottom-nav .nav-fab{width:56px !important; height:56px !important; min-width:56px !important}
+  .app-shell{padding-bottom:calc(160px + env(safe-area-inset-bottom, 0px)) !important}
 }
