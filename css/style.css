@@ -191,3 +191,6 @@ body{
   .bottom-nav .nav-fab{width:56px !important; height:56px !important; min-width:56px !important}
   .app-shell{padding-bottom:calc(160px + env(safe-area-inset-bottom, 0px)) !important}
 }
+
+/* --- MỤC TIÊU HŨ TIỀN --- */
+.env-card .env-progress div{transition:width .6s cubic-bezier(.34,1.56,.64,1)}

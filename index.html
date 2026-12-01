@@ -12,9 +12,25 @@
 <meta name="apple-mobile-web-app-title" content="Chi Tiêu">
 </head>
 <body>
+<!-- MAN HINH DANG NHAP - MAT KHAU -->
+<div id="loginScreen" class="login-screen">
+  <div class="login-card">
+    <div class="login-logo">💰</div>
+    <h2>Chi Tiêu Gia Đình</h2>
+    <p class="login-sub">Nhập mật khẩu để mở app</p>
+    <div class="pin-wrap">
+      <input id="loginPass" type="password" inputmode="numeric" placeholder="Mật khẩu" autocomplete="off" onkeydown="if(event.key==='Enter') doLogin()">
+      <button class="eye-btn" onclick="toggleLoginPass()" type="button">👁️</button>
+    </div>
+    <p id="loginError" class="login-error hidden">❌ Sai mật khẩu, thử lại nhé!</p>
+    <button class="btn w-full ripple" onclick="doLogin()">🔓 Mở app</button>
+    <label class="remember"><input type="checkbox" id="rememberLogin"> Ghi nhớ trên máy này (không hỏi lại)</label>
+    <p class="login-hint">Mật khẩu mặc định: <b>123456</b><br>Vào Cài đặt → Đổi mật khẩu để đổi.</p>
+  </div>
+</div>
 <div class="app-shell">
   <header class="topbar anim">
-    <div class="brand"><div class="logo">M</div><div><div class="brand-name">Chi Tiêu <span class="vip">MoMo VIP</span></div><div class="brand-sub">Quản lý thông minh • Tháng <span id="monthLabelTop"></span></div></div></div>
+    <div class="brand"><div class="logo">M</div><div><div class="brand-name">Chi Tiêu <span class="vip">MoMo VIP</span></div><div class="brand-sub">Quản lý thông minh • Tháng <span id="monthLabelTop"></span></div><div id="whoLogin" class="brand-sub" style="color:#FF2D78;font-weight:800"></div></div></div>
     <div class="top-actions"><button class="icon-btn ripple" onclick="showTab('stats',document.querySelector('[data-tab=stats]'))">🔔<i class="dot"></i></button><div class="avatar">S</div></div>
   </header>
 
@@ -69,7 +85,7 @@
     <div id="tab-envelopes" class="tab-page hidden">
       <div class="flex-between"><h3 class="h3">Các hũ tiền</h3><button class="btn ripple" onclick="addEnvelope()">+ Thêm hũ mới</button></div>
       <div id="envelopeList" class="env-grid"></div>
-      <p class="note">* Sửa / Xóa hũ không làm mất giao dịch cũ. Giao dịch cũ vẫn giữ nguyên lịch sử.</p>
+      <p class="note">🎯 Mỗi hũ có thể đặt 1 Mục tiêu (VD: Mua điện thoại, Mua xe). Bấm <b>🎯 Đặt mục tiêu</b> trong thẻ hũ, nhập số tiền cần đạt + ngày muốn đạt, rồi bấm <b>+ Nạp tiền</b> mỗi khi để dành được thêm.</p><p class="note">* Sửa / Xóa hũ không làm mất giao dịch cũ. Giao dịch cũ vẫn giữ nguyên lịch sử.</p>
     </div>
     <div id="tab-cats" class="tab-page hidden">
       <div class="cat-grid"><div class="card"><div class="flex-between"><h3>Danh mục THU</h3><button class="btn btn-sm ripple" onclick="addCategory('Thu')">+ Thêm</button></div><div id="catIn" class="cat-list"></div></div>
@@ -80,7 +96,31 @@
       <div class="card"><h3 class="h3">Bảng tổng kết từng tháng</h3><div id="monthTable" class="table-wrap"></div></div>
     </div>
     <div id="tab-settings" class="tab-page hidden">
-      <div class="card settings-card"><h3>Đổi tên vợ chồng</h3><div class="two-col"><div><label>Tên chồng</label><input id="nameHusband" value="Chồng"></div><div><label>Tên vợ</label><input id="nameWife" value="Vợ"></div></div><button class="btn w-full ripple" onclick="saveNames()">Lưu tên</button><hr><h3>Dữ liệu</h3><div class="btn-row"><button class="btn2 ripple" onclick="exportData()">⬇ Xuất JSON</button><button class="btn2 ripple" onclick="document.getElementById('importFile').click()">⬆ Nhập dữ liệu</button><input type="file" id="importFile" class="hidden" onchange="importData(event)"></div><button class="btn-danger w-full ripple" onclick="resetData()">🗑 Xóa hết, về mặc định</button><p class="note">Dữ liệu lưu trong trình duyệt (localStorage). Xuất JSON để sao lưu, mang qua máy khác.</p></div>
+      <div class="card settings-card"><h3>Đổi tên vợ chồng</h3><div class="two-col"><div><label>Tên chồng</label><input id="nameHusband" value="Chồng"></div><div><label>Tên vợ</label><input id="nameWife" value="Vợ"></div></div><button class="btn w-full ripple" onclick="saveNames()">Lưu tên</button><hr><h3>🔒 Mật khẩu đăng nhập</h3>
+<div><label>Mật khẩu cũ</label><input id="oldPass" type="password" placeholder="Nhập mật khẩu cũ"></div>
+<div><label>Mật khẩu mới</label><input id="newPass" type="password" placeholder="Ít nhất 4 ký tự"></div>
+<div><label>Nhập lại mật khẩu mới</label><input id="newPass2" type="password" placeholder="Nhập lại mật khẩu mới"></div>
+<button class="btn w-full ripple" onclick="changePassword()">Đổi mật khẩu</button>
+<button class="btn2 w-full ripple" style="margin-top:8px" onclick="logout()">🔒 Đăng xuất / Khóa app</button>
+<hr><h3>👑 Admin - Cấp mật khẩu cho người khác</h3>
+<p class="note">Chỉ Admin mới mở được. Nhập mật khẩu chính để mở khu cấp mật khẩu.</p>
+<div id="adminLocked">
+  <label>Mật khẩu Admin (mật khẩu chính)</label>
+  <input id="adminPass" type="password" placeholder="Nhập mật khẩu chính">
+  <button class="btn w-full ripple" onclick="unlockAdmin()">Mở khu Admin</button>
+  <p id="adminError" class="login-error hidden">❌ Sai mật khẩu Admin!</p>
+</div>
+<div id="adminPanel" class="hidden">
+  <div class="flex-between"><b>Đang mở khu Admin</b><button class="mini-btn" onclick="lockAdmin()">🔒 Khóa lại</button></div>
+  <div style="margin-top:10px"><label>Tên người dùng (VD: Vợ, Con, Mẹ)</label><input id="newUserName" placeholder="VD: Vợ"></div>
+  <div><label>Người này được xem dữ liệu của ai?</label><select id="newUserPerson"><option value="husband">Chồng - chỉ thấy của Chồng + Chung</option><option value="wife">Vợ - chỉ thấy của Vợ + Chung</option><option value="all">Tất cả - như Admin (cho người tin tưởng)</option></select></div>
+  <div><label>Mật khẩu cấp cho người đó</label><input id="newUserPass" placeholder="VD: 8888"></div>
+  <button class="btn w-full ripple" onclick="createLoginPassword()">➕ Cấp mật khẩu mới</button>
+  <h4 style="margin:14px 0 6px">Danh sách mật khẩu đã cấp</h4>
+  <div id="issuedPassList"></div>
+  <p class="note">Mật khẩu chính vẫn vào được. Mật khẩu đã cấp chỉ để đăng nhập, không mở được khu Admin. Xóa mật khẩu là người đó không vào được nữa.</p>
+</div>
+<hr><h3>Dữ liệu</h3><div class="btn-row"><button class="btn2 ripple" onclick="exportData()">⬇ Xuất JSON</button><button class="btn2 ripple" onclick="document.getElementById('importFile').click()">⬆ Nhập dữ liệu</button><input type="file" id="importFile" class="hidden" onchange="importData(event)"></div><button class="btn-danger w-full ripple" onclick="resetData()">🗑 Xóa hết, về mặc định</button><p class="note">Dữ liệu lưu trong trình duyệt (localStorage). Xuất JSON để sao lưu, mang qua máy khác.</p></div>
     </div>
   </main>
   <p class="footer">App Quản Lý Chi Tiêu Gia Đình • Bản MoMo • Hiệu ứng macOS</p>
