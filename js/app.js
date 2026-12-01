@@ -4,22 +4,146 @@ const $=id=>document.getElementById(id);
 const fmt=n=>new Intl.NumberFormat("vi-VN").format(n||0)+" ₫";
 const monthOf=d=>(d||"").slice(0,7);
 function currentMonth(){ return $("monthPicker").value || new Date().toISOString().slice(0,7); }
+function updateOverviewVisibility(){
+  // Hero + Thu nhập + Thao tác nhanh + Banner CHỈ hiện ở Trang chủ
+  const show = curTab==="overview";
+  document.querySelectorAll(".hero, .income-grid, .quick-grid, .banner, .sec-title").forEach(el=>{ el.style.display = show ? "" : "none"; });
+  // Greeting vẫn giữ, nhưng thu gọn khi ở tab khác cho gọn
+  const g = document.querySelector(".greeting"); if(g) g.style.display = show ? "" : "none";
+}
+
+// ===== MAT KHAU DANG NHAP =====
+// Lưu dạng hash đơn giản, không lưu mật khẩu gốc. Mức khóa gia đình, không phải bảo mật ngân hàng.
+// Nếu quên mật khẩu: xóa dữ liệu web của trang (Site settings -> Clear) hoặc nhập 123456 nếu chưa đổi.
+function hashPass(s){ let h=5381; s=String(s||""); for(let i=0;i<s.length;i++){ h=((h<<5)+h + s.charCodeAt(i))>>>0; } return "h"+h.toString(36); }
+function getStoredPassHash(){ return localStorage.getItem("chiTieuPassHash") || hashPass("123456"); }
+function isLoggedIn(){ return sessionStorage.getItem("chiTieuLoggedIn")==="1" || localStorage.getItem("chiTieuRemember")==="1"; }
+function checkLogin(){
+  const scr=$("loginScreen"); if(!scr) return true;
+  if(isLoggedIn()){ scr.classList.add("hidden"); document.body.classList.remove("locked"); return true; }
+  scr.classList.remove("hidden"); document.body.classList.add("locked");
+  setTimeout(()=>{ const el=$("loginPass"); if(el) el.focus(); },200);
+  return false;
+}
+function doLogin(){
+  const v=$("loginPass").value||"";
+  const okMain = hashPass(v)===getStoredPassHash();
+  const issued = getIssuedPass().find(x=>x.hash===hashPass(v));
+  const okIssued = !!issued;
+  if(okMain || okIssued){
+    if(okMain) setCurrentUser({name:"Admin", role:"admin", person:"all"});
+    else setCurrentUser({name:issued.name, role:issued.role||"user", person:issued.person||"wife"});
+    if($("rememberLogin") && $("rememberLogin").checked) localStorage.setItem("chiTieuRemember","1");
+    sessionStorage.setItem("chiTieuLoggedIn","1");
+    $("loginError").classList.add("hidden"); $("loginPass").value="";
+    $("loginScreen").classList.add("hidden"); document.body.classList.remove("locked");
+    render(); updateOverviewVisibility();
+  } else {
+    const e=$("loginError"); e.classList.remove("hidden"); e.classList.remove("shake"); void e.offsetWidth; e.classList.add("shake");
+    $("loginPass").value=""; $("loginPass").focus();
+  }
+}
+function toggleLoginPass(){ const el=$("loginPass"); if(el) el.type = el.type==="password" ? "text" : "password"; }
+function logout(){
+  sessionStorage.removeItem("chiTieuLoggedIn"); localStorage.removeItem("chiTieuRemember"); clearCurrentUser();
+  $("loginScreen").classList.remove("hidden"); document.body.classList.add("locked");
+  $("loginPass").value=""; $("loginPass").focus();
+}
+function changePassword(){
+  const oldP=$("oldPass").value||"", np=$("newPass").value||"", np2=$("newPass2").value||"";
+  if(hashPass(oldP)!==getStoredPassHash()) return alert("Mật khẩu cũ không đúng!");
+  if(np.length<4) return alert("Mật khẩu mới ít nhất 4 ký tự!");
+  if(np!==np2) return alert("Nhập lại mật khẩu mới chưa khớp!");
+  localStorage.setItem("chiTieuPassHash", hashPass(np));
+  $("oldPass").value=""; $("newPass").value=""; $("newPass2").value="";
+  alert("Đã đổi mật khẩu thành công! Lần sau đăng nhập bằng mật khẩu mới.");
+}
+
+
+
+// ===== PHAN QUYEN: ADMIN THAY HET, NGUOI KHAC CHI THAY CUA MINH + CHUNG =====
+function getCurrentUser(){ try{ return JSON.parse(sessionStorage.getItem("chiTieuCurrentUser")||"null") || JSON.parse(localStorage.getItem("chiTieuCurrentUser")||"null"); }catch(e){ return null; } }
+function setCurrentUser(u){ sessionStorage.setItem("chiTieuCurrentUser", JSON.stringify(u)); if(localStorage.getItem("chiTieuRemember")==="1") localStorage.setItem("chiTieuCurrentUser", JSON.stringify(u)); }
+function clearCurrentUser(){ sessionStorage.removeItem("chiTieuCurrentUser"); localStorage.removeItem("chiTieuCurrentUser"); }
+function isAdminUser(){ const u=getCurrentUser(); return !u || u.role==="admin"; }
+function canSeeTx(t){
+  if(isAdminUser()) return true;
+  const u=getCurrentUser(); if(!u) return true;
+  if(u.person==="all") return true;
+  const myName = u.person==="husband" ? DB.names.husband : DB.names.wife;
+  const mine = [myName, u.person==="husband" ? "Chồng" : "Vợ"];
+  return mine.includes(t.person) || t.person==="Chung";
+}
+
+// ===== ADMIN - CẤP MẬT KHẨU =====
+function getIssuedPass(){ try{ return JSON.parse(localStorage.getItem("chiTieuIssuedPass")||"[]"); }catch(e){ return []; } }
+function saveIssuedPass(list){ localStorage.setItem("chiTieuIssuedPass", JSON.stringify(list)); }
+function unlockAdmin(){
+  if(hashPass($("adminPass").value||"")===getStoredPassHash()){
+    $("adminError").classList.add("hidden");
+    $("adminPanel").classList.remove("hidden"); $("adminLocked").classList.add("hidden");
+    renderIssuedPass();
+  } else {
+    const e=$("adminError"); e.classList.remove("hidden"); e.classList.remove("shake"); void e.offsetWidth; e.classList.add("shake");
+    $("adminPass").value=""; $("adminPass").focus();
+  }
+}
+function lockAdmin(){ $("adminPanel").classList.add("hidden"); $("adminLocked").classList.remove("hidden"); $("adminPass").value=""; }
+function createLoginPassword(){
+  const name=($("newUserName").value||"").trim();
+  const pw=$("newUserPass").value||"";
+  if(!name) return alert("Nhập tên người dùng!");
+  if(pw.length<4) return alert("Mật khẩu cấp ít nhất 4 ký tự!");
+  const list=getIssuedPass();
+  if(list.some(x=>x.name===name)) return alert("Tên này đã có rồi, đổi tên khác!");
+  const person = $("newUserPerson") ? $("newUserPerson").value : "wife";
+  list.push({id:Date.now(), name:name, hash:hashPass(pw), person:person, role: person==="all" ? "admin" : "user", createdAt:new Date().toLocaleDateString("vi-VN")});
+  saveIssuedPass(list);
+  $("newUserName").value=""; $("newUserPass").value="";
+  renderIssuedPass();
+  alert("Đã cấp mật khẩu cho "+name+" là: "+pw+"\nNhớ gửi mật khẩu này cho người đó!");
+}
+function delIssuedPass(id){
+  if(!confirm("Xóa mật khẩu này? Người đó sẽ không đăng nhập được nữa.")) return;
+  saveIssuedPass(getIssuedPass().filter(x=>x.id!==id));
+  renderIssuedPass();
+}
+function renderIssuedPass(){
+  const el=$("issuedPassList"); if(!el) return;
+  const list=getIssuedPass();
+    const labelP = p => p==="husband" ? "Chỉ thấy Chồng + Chung" : p==="wife" ? "Chỉ thấy Vợ + Chung" : p==="all" ? "Thấy tất cả (như Admin)" : "Chỉ thấy của mình + Chung";
+  el.innerHTML = list.length ? list.map(x=>`<div class="cat-row"><span>👤 <b>${x.name}</b><small style="display:block;color:#8A8A9E">${labelP(x.person||"wife")} • Cấp ngày ${x.createdAt}</small></span><button class="mini-btn" onclick="delIssuedPass(${x.id})">Xóa</button></div>`).join("") : `<p class="note">Chưa cấp mật khẩu nào.</p>`;
+}
+
 function init(){
   const now=new Date().toISOString().slice(0,7);
   if(!$("monthPicker").value) $("monthPicker").value=now;
   $("monthPicker").onchange=render;
   // Hiệu ứng macOS: stagger cho các thẻ khi mở app
   document.querySelectorAll(".anim").forEach((el,i)=>{ el.style.animationDelay=(i*0.07)+"s"; });
+  if(!checkLogin()) return;
   render();
+  updateOverviewVisibility();
 }
 function showTab(tab,btn){
   curTab=tab;
-  ["overview","trans","envelopes","cats","stats","settings"].forEach(t=>{ const el=$("tab-"+t); if(el){ el.classList.toggle("hidden",t!==tab); if(t===tab){ el.classList.remove("tab-enter"); void el.offsetWidth; el.classList.add("tab-enter"); } } });
-  document.querySelectorAll(".nav-item").forEach(b=>b.classList.toggle("active", b.dataset.tab===tab));
-  // Nếu bấm Thêm ở bottom nav -> mở Cài đặt, nhưng nút Danh mục/Thống kê trong Quick vẫn chạy đúng vì chúng gọi showTab('cats'/'stats')
+  updateOverviewVisibility();
+  // FIX: ẩn/hiện dứt khoát tất cả tab-page, không phụ thuộc vào thứ tự gọi render()
+  document.querySelectorAll(".tab-page").forEach(el=>{ el.classList.add("hidden"); el.classList.remove("tab-enter"); });
+  const cur = $("tab-"+tab);
+  if(cur){ cur.classList.remove("hidden"); void cur.offsetWidth; cur.classList.add("tab-enter"); }
+  // Bottom nav: chỉ có overview/trans/envelopes/settings, còn cats/stats thì map về settings để không mất active
+  const navMap = {overview:"overview", trans:"trans", envelopes:"envelopes", settings:"settings", cats:"settings", stats:"settings"};
+  const want = navMap[tab] || "overview";
+  document.querySelectorAll(".nav-item").forEach(b=>b.classList.toggle("active", b.dataset.tab===want));
   window.scrollTo({top:0,behavior:"smooth"});
   render();
+  // Sau render() phải giữ lại trạng thái tab, vì render() không được động vào hidden nữa
+  document.querySelectorAll(".tab-page").forEach(el=>{ el.classList.add("hidden"); });
+  if(cur){ cur.classList.remove("hidden"); cur.classList.add("tab-enter"); }
+  updateOverviewVisibility();
 }
+// ĐÃ BỎ listener trùng: chỉ dùng onclick trong HTML để tránh gọi showTab 2 lần
 function openModal(type){
   editId=null; if(type) setType(type); else setType("Chi");
   $("modalTitle").textContent="Thêm giao dịch";
@@ -41,12 +165,15 @@ function fillSelects(){
   const cats = DB.categories[curType]||[];
   $("fCat").innerHTML = cats.map(c=>`<option>${c}</option>`).join("") || `<option>Khác</option>`;
   $("fEnvelope").innerHTML = `<option value="">— Không chọn hũ —</option>` + DB.envelopes.map(e=>`<option>${e.name}</option>`).join("");
-  const fc=$("filterCat"); if(fc){ const cur=fc.value; fc.innerHTML=`<option value="">Tất cả danh mục</option>`+[...new Set(DB.transactions.map(t=>t.cat))].map(c=>`<option>${c}</option>`).join(""); fc.value=cur; }
-  $("fPerson").innerHTML = `<option>${DB.names.husband}</option><option>${DB.names.wife}</option><option>Chung</option>`;
+  const fc=$("filterCat"); if(fc){ const cur=fc.value; fc.innerHTML=`<option value="">Tất cả danh mục</option>`+[...new Set(DB.transactions.filter(t=>canSeeTx(t)).map(t=>t.cat))].map(c=>`<option>${c}</option>`).join(""); fc.value=cur; }
+  if(isAdminUser()){ $("fPerson").innerHTML = `<option>${DB.names.husband}</option><option>${DB.names.wife}</option><option>Chung</option>`; }
+  else { const _u=getCurrentUser(); const _my = _u && _u.person==="husband" ? DB.names.husband : DB.names.wife; $("fPerson").innerHTML = `<option>${_my}</option><option>Chung</option>`; }
 }
 function saveTx(){
   const amount=parseInt($("fAmount").value)||0; if(!amount) return alert("Nhập số tiền!");
-  const tx={id:editId||Date.now(),type:curType,person:$("fPerson").value,cat:$("fCat").value,amount:amount,date:$("fDate").value||new Date().toISOString().slice(0,10),note:$("fNote").value||"",envelope:$("fEnvelope").value||""};
+  let _person=$("fPerson").value;
+  if(!isAdminUser()){ const _u=getCurrentUser(); _person = _u && _u.person==="husband" ? DB.names.husband : _u && _u.person==="wife" ? DB.names.wife : _person; }
+  const tx={id:editId||Date.now(),type:curType,person:_person,cat:$("fCat").value,amount:amount,date:$("fDate").value||new Date().toISOString().slice(0,10),note:$("fNote").value||"",envelope:$("fEnvelope").value||""};
   if(editId){ const i=DB.transactions.findIndex(t=>t.id===editId); if(i>=0) DB.transactions[i]=tx; } else DB.transactions.push(tx);
   saveDB(); closeModal(); render();
 }
@@ -64,7 +191,9 @@ function resetData(){ if(!confirm("Xóa hết về mặc định?")) return; DB=
 function txInMonth(m){ return DB.transactions.filter(t=>monthOf(t.date)===m); }
 function render(){
   const m=currentMonth(); $("monthLabelTop").textContent=m; $("nameHusband").value=DB.names.husband; $("nameWife").value=DB.names.wife;
-  const txs=txInMonth(m);
+  let txs=txInMonth(m);
+  txs = txs.filter(t=>canSeeTx(t));
+  const _who=$("whoLogin"); if(_who){ const u=getCurrentUser(); _who.textContent = u ? (u.role==="admin" ? "👑 Đang đăng nhập: Admin - Thấy tất cả" : "👤 Đang đăng nhập: "+u.name+" - Chỉ thấy của mình + Chung") : ""; }
   const incH=txs.filter(t=>t.type==="Thu"&&(t.person==="Chồng"||t.person===DB.names.husband)).reduce((s,t)=>s+t.amount,0);
   const incW=txs.filter(t=>t.type==="Thu"&&(t.person==="Vợ"||t.person===DB.names.wife)).reduce((s,t)=>s+t.amount,0);
   const totalIn=txs.filter(t=>t.type==="Thu").reduce((s,t)=>s+t.amount,0);
@@ -98,11 +227,12 @@ function render(){
   $("chartMonthFallback").innerHTML = stats.map((s,idx)=>`<div class="bar-wrap"><div style="display:flex;gap:2px;align-items:flex-end;justify-content:center;height:110px"><div class="bar bar-in" style="--h:${Math.max(4,s.inn/maxV*100)}%;height:${Math.max(4,s.inn/maxV*100)}%;width:10px;animation-delay:${idx*0.05}s"></div><div class="bar bar-out" style="--h:${Math.max(4,s.out/maxV*100)}%;height:${Math.max(4,s.out/maxV*100)}%;width:10px;animation-delay:${idx*0.07}s"></div></div><small>${s.m.slice(5)}</small></div>`).join("");
   const catMap={}; txs.filter(t=>t.type==="Chi").forEach(t=>catMap[t.cat]=(catMap[t.cat]||0)+t.amount);
   $("catLegend").innerHTML = Object.entries(catMap).map(([k,v])=>`<span>${CAT_ICONS[k]||"•"} ${k}: <b>${fmt(v)}</b></span>`).join("") || `<span>Chưa có chi tiêu</span>`;
-  const allMonths={}; DB.transactions.forEach(t=>{ const mm=monthOf(t.date); if(!allMonths[mm]) allMonths[mm]={inn:0,out:0}; if(t.type==="Thu") allMonths[mm].inn+=t.amount; else allMonths[mm].out+=t.amount; });
+  const allMonths={}; DB.transactions.filter(t=>canSeeTx(t)).forEach(t=>{ const mm=monthOf(t.date); if(!allMonths[mm]) allMonths[mm]={inn:0,out:0}; if(t.type==="Thu") allMonths[mm].inn+=t.amount; else allMonths[mm].out+=t.amount; });
   const arr=Object.entries(allMonths).map(([m,v])=>({m,...v,save:v.inn-v.out}));
   if(arr.length){ $("bestIn").textContent = [...arr].sort((a,b)=>b.inn-a.inn)[0].m+" • "+fmt(Math.max(...arr.map(a=>a.inn))); $("bestOut").textContent=[...arr].sort((a,b)=>b.out-a.out)[0].m+" • "+fmt(Math.max(...arr.map(a=>a.out))); $("bestSave").textContent=[...arr].sort((a,b)=>b.save-a.save)[0].m+" • "+fmt(Math.max(...arr.map(a=>a.save))); }
   $("monthTable").innerHTML=`<table><tr><th>Tháng</th><th>Thu</th><th>Chi</th><th>Còn lại</th></tr>${Object.entries(allMonths).sort().reverse().map(([m,v])=>`<tr><td>${m}</td><td>${fmt(v.inn)}</td><td style="color:#FF1744">${fmt(v.out)}</td><td style="font-weight:800">${fmt(v.inn-v.out)}</td></tr>`).join("")}</table>`;
   fillSelects();
+  renderIssuedPass();
 }
 document.addEventListener("DOMContentLoaded",init);
 // Đóng modal khi bấm ra ngoài
