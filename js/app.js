@@ -1,81 +1,109 @@
-// ============================================
-// ⚙ FILE CHỨC NĂNG DUY NHẤT - SỬA NÚT BẤM, TÍNH TOÁN Ở ĐÂY
-// Đã gắn Google Sheet: hàm save() vừa lưu local vừa đẩy lên Sheet
-// ============================================
-function save(){
-  localStorage.setItem('gd_chitieu_v2',JSON.stringify(state));
-  if (typeof SHEET_API_URL !== 'undefined' && SHEET_API_URL && !SHEET_API_URL.includes('DAN_LINK')) {
-    clearTimeout(_saveTimer);
-    _saveTimer = setTimeout(() => {
-      fetch(SHEET_API_URL, {
-        method: 'POST',
-        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-        body: JSON.stringify({ action: 'save', state: state })
-      }).catch(e => console.log('Chưa lưu được lên Sheet:', e));
-    }, 800);
-  }
+/* js/app.js - CHI SUA NUT BAM / TINH TOAN O DAY - GIU NGUYEN TEN HAM + ID CU */
+let curType="Chi", curTab="overview", editId=null;
+const $=id=>document.getElementById(id);
+const fmt=n=>new Intl.NumberFormat("vi-VN").format(n||0)+" ₫";
+const monthOf=d=>(d||"").slice(0,7);
+function currentMonth(){ return $("monthPicker").value || new Date().toISOString().slice(0,7); }
+function init(){
+  const now=new Date().toISOString().slice(0,7);
+  if(!$("monthPicker").value) $("monthPicker").value=now;
+  $("monthPicker").onchange=render;
+  // Hiệu ứng macOS: stagger cho các thẻ khi mở app
+  document.querySelectorAll(".anim").forEach((el,i)=>{ el.style.animationDelay=(i*0.07)+"s"; });
+  render();
 }
-function fmt(n){return new Intl.NumberFormat('vi-VN').format(n||0)+' ₫'}
-let curType='Thu', editingId=null;
-let chart1, chart2;
-function monthVal(){return document.getElementById('monthPicker').value || new Date().toISOString().slice(0,7)}
-function setMonthDefault(){let el=document.getElementById('monthPicker'); if(!el.value) el.value='2026-11'; document.getElementById('fDate').value='2026-11-16';}
-function showTab(id,btn){document.querySelectorAll('[id^="tab-"]').forEach(e=>e.classList.add('hidden')); document.getElementById('tab-'+id).classList.remove('hidden'); document.querySelectorAll('.tab-btn').forEach(b=>b.classList.remove('active')); btn.classList.add('active'); render();}
-function openModal(id=null){editingId=id; document.getElementById('modal').style.display='flex'; if(id){let t=state.tx.find(x=>x.id==id); curType=t.type; document.getElementById('fPerson').value=t.person; document.getElementById('fAmount').value=t.amount; document.getElementById('fDate').value=t.date; document.getElementById('fNote').value=t.note; document.getElementById('modalTitle').textContent='Sửa giao dịch'; refreshCatSelect(t.cat); document.getElementById('fEnvelope').value=t.env||'';} else {curType='Thu'; document.getElementById('fAmount').value=''; document.getElementById('fNote').value=''; document.getElementById('modalTitle').textContent='Thêm giao dịch'; refreshCatSelect();} setType(curType);}
-function closeModal(){document.getElementById('modal').style.display='none'}
-function setType(t){curType=t; document.getElementById('btnThu').className=t=='Thu'?'btn':'btn2'; document.getElementById('btnChi').className=t=='Chi'?'btn !bg-red-600':'btn2'; refreshCatSelect();}
-function refreshCatSelect(sel){let c=document.getElementById('fCat'); c.innerHTML=state.categories[curType].map(x=>`<option ${x==sel?'selected':''}>${x}</option>`).join(''); let e=document.getElementById('fEnvelope'); e.innerHTML='<option value="">Không chọn hũ</option>'+state.envelopes.map(x=>`<option value="${x.id}">${x.name}</option>`).join('');}
+function showTab(tab,btn){
+  curTab=tab;
+  ["overview","trans","envelopes","cats","stats","settings"].forEach(t=>{ const el=$("tab-"+t); if(el){ el.classList.toggle("hidden",t!==tab); if(t===tab){ el.classList.remove("tab-enter"); void el.offsetWidth; el.classList.add("tab-enter"); } } });
+  document.querySelectorAll(".nav-item").forEach(b=>b.classList.toggle("active", b.dataset.tab===tab));
+  // Nếu bấm Thêm ở bottom nav -> mở Cài đặt, nhưng nút Danh mục/Thống kê trong Quick vẫn chạy đúng vì chúng gọi showTab('cats'/'stats')
+  window.scrollTo({top:0,behavior:"smooth"});
+  render();
+}
+function openModal(type){
+  editId=null; if(type) setType(type); else setType("Chi");
+  $("modalTitle").textContent="Thêm giao dịch";
+  $("fDate").value=new Date().toISOString().slice(0,10);
+  $("fAmount").value=""; $("fNote").value="";
+  fillSelects(); $("modal").classList.remove("hidden"); setTimeout(()=>$("fAmount").focus(),350);
+}
+function openIncomeModal(who){
+  const amount=prompt("Nhập thu nhập mới của "+who+" (VND, chỉ nhập số):");
+  if(amount===null) return; const n=parseInt(String(amount).replace(/\D/g,""))||0;
+  const d=currentMonth(); const cat = who==="Chồng" ? "Lương chồng" : "Lương vợ";
+  DB.transactions = DB.transactions.filter(t=>!(t.type==="Thu"&&t.person===who&&monthOf(t.date)===d&&t.cat===cat));
+  DB.transactions.push({id:Date.now(),type:"Thu",person:who,cat:cat,amount:n,date:d+"-05",note:"Thu nhập "+who,envelope:""});
+  saveDB(); render(); alert("Đã cập nhật thu nhập "+who+": "+fmt(n));
+}
+function closeModal(){ $("modal").classList.add("hidden"); }
+function setType(t){ curType=t; $("btnThu").className = t==="Thu" ? "active-thu" : ""; $("btnChi").className = t==="Chi" ? "active-chi" : ""; fillSelects(); }
+function fillSelects(){
+  const cats = DB.categories[curType]||[];
+  $("fCat").innerHTML = cats.map(c=>`<option>${c}</option>`).join("") || `<option>Khác</option>`;
+  $("fEnvelope").innerHTML = `<option value="">— Không chọn hũ —</option>` + DB.envelopes.map(e=>`<option>${e.name}</option>`).join("");
+  const fc=$("filterCat"); if(fc){ const cur=fc.value; fc.innerHTML=`<option value="">Tất cả danh mục</option>`+[...new Set(DB.transactions.map(t=>t.cat))].map(c=>`<option>${c}</option>`).join(""); fc.value=cur; }
+  $("fPerson").innerHTML = `<option>${DB.names.husband}</option><option>${DB.names.wife}</option><option>Chung</option>`;
+}
 function saveTx(){
- let amt=parseInt(document.getElementById('fAmount').value||0); if(!amt) return alert('Nhập số tiền');
- let obj={type:curType,person:document.getElementById('fPerson').value,cat:document.getElementById('fCat').value,env:document.getElementById('fEnvelope').value,amount:amt,date:document.getElementById('fDate').value||new Date().toISOString().slice(0,10),note:document.getElementById('fNote').value||document.getElementById('fCat').value};
- if(editingId){let t=state.tx.find(x=>x.id==editingId); Object.assign(t,obj);} else {obj.id=Date.now(); state.tx.push(obj);}
- save(); closeModal(); render();
+  const amount=parseInt($("fAmount").value)||0; if(!amount) return alert("Nhập số tiền!");
+  const tx={id:editId||Date.now(),type:curType,person:$("fPerson").value,cat:$("fCat").value,amount:amount,date:$("fDate").value||new Date().toISOString().slice(0,10),note:$("fNote").value||"",envelope:$("fEnvelope").value||""};
+  if(editId){ const i=DB.transactions.findIndex(t=>t.id===editId); if(i>=0) DB.transactions[i]=tx; } else DB.transactions.push(tx);
+  saveDB(); closeModal(); render();
 }
-function delTx(id){if(confirm('Xóa giao dịch này?')){state.tx=state.tx.filter(x=>x.id!=id); save(); render();}}
-function addEnvelope(){let n=prompt('Tên hũ mới (VD: Tiền biếu):'); if(!n) return; let b=parseInt(prompt('Ngân sách tháng (VD: 1000000):')||'0'); state.envelopes.push({id:'e'+Date.now(),name:n,budget:b||0,color:'#0f766e'}); save(); render();}
-function editEnvelope(id){let e=state.envelopes.find(x=>x.id==id); let n=prompt('Đổi tên hũ:',e.name); if(n) e.name=n; let b=prompt('Đổi ngân sách:',e.budget); if(b!==null) e.budget=parseInt(b)||0; save(); render();}
-function delEnvelope(id){if(confirm('Xóa hũ này? Giao dịch cũ vẫn giữ nguyên.')){state.envelopes=state.envelopes.filter(x=>x.id!=id); save(); render();}}
-function addCategory(type){let n=prompt('Tên danh mục '+type+' mới:'); if(!n) return; if(!state.categories[type].includes(n)) state.categories[type].push(n); save(); render();}
-function editCategory(type,old){let n=prompt('Đổi tên danh mục:',old); if(n && n!==old){state.categories[type]=state.categories[type].map(x=>x==old?n:x); save(); render();}}
-function delCategory(type,old){if(confirm('Xóa danh mục '+old+'? Giao dịch cũ vẫn giữ nguyên.')){state.categories[type]=state.categories[type].filter(x=>x!=old); save(); render();}}
-function saveNames(){state.names.husband=document.getElementById('nameHusband').value||'Chồng'; state.names.wife=document.getElementById('nameWife').value||'Vợ'; save(); render(); alert('Đã lưu tên!');}
-function exportData(){let b=new Blob([JSON.stringify(state,null,2)],{type:'application/json'}); let a=document.createElement('a'); a.href=URL.createObjectURL(b); a.download='quan-ly-chi-tieu.json'; a.click();}
-function importData(e){let f=e.target.files[0]; if(!f) return; let r=new FileReader(); r.onload=()=>{try{state=JSON.parse(r.result); save(); render(); alert('Nhập xong!');}catch{alert('File không đúng')}}; r.readAsText(f);}
-function resetData(){if(confirm('Xóa hết dữ liệu?')){localStorage.removeItem('gd_chitieu_v2'); location.reload();}}
-function monthStats(m){let tx=state.tx.filter(x=>x.date.slice(0,7)==m); let inH=tx.filter(x=>x.type=='Thu'&&x.person=='Chồng').reduce((s,x)=>s+x.amount,0); let inW=tx.filter(x=>x.type=='Thu'&&x.person=='Vợ').reduce((s,x)=>s+x.amount,0); let inC=tx.filter(x=>x.type=='Thu'&&x.person=='Chung').reduce((s,x)=>s+x.amount,0); let totalIn=inH+inW+inC; let totalOut=tx.filter(x=>x.type=='Chi').reduce((s,x)=>s+x.amount,0); return {tx,inH,inW,totalIn,totalOut,bal:totalIn-totalOut};}
+function editTx(id){ const t=DB.transactions.find(x=>x.id===id); if(!t) return; editId=id; setType(t.type); $("modalTitle").textContent="Sửa giao dịch"; $("fPerson").value=t.person; fillSelects(); $("fCat").value=t.cat; $("fEnvelope").value=t.envelope||""; $("fAmount").value=t.amount; $("fDate").value=t.date; $("fNote").value=t.note; $("modal").classList.remove("hidden"); }
+function delTx(id){ if(!confirm("Xóa giao dịch này?")) return; DB.transactions=DB.transactions.filter(t=>t.id!==id); saveDB(); render(); }
+function addEnvelope(){ const name=prompt("Tên hũ mới:"); if(!name) return; const limit=parseInt(prompt("Hạn mức hũ (VND):")||"0")||0; DB.envelopes.push({id:Date.now(),name:name,icon:"🏦",limit:limit}); saveDB(); render(); }
+function editEnvelope(id){ const e=DB.envelopes.find(x=>x.id===id); if(!e) return; const name=prompt("Tên hũ:",e.name); if(name===null) return; const limit=parseInt(prompt("Hạn mức (VND):",e.limit)||"0")||0; e.name=name; e.limit=limit; saveDB(); render(); }
+function delEnvelope(id){ if(!confirm("Xóa hũ này? Giao dịch cũ vẫn giữ nguyên.")) return; DB.envelopes=DB.envelopes.filter(e=>e.id!==id); saveDB(); render(); }
+function addCategory(type){ const name=prompt("Tên danh mục "+type+" mới:"); if(!name) return; if(!DB.categories[type]) DB.categories[type]=[]; DB.categories[type].push(name); saveDB(); render(); }
+function delCategory(type,name){ if(!confirm("Xóa danh mục "+name+"?")) return; DB.categories[type]=DB.categories[type].filter(c=>c!==name); saveDB(); render(); }
+function saveNames(){ DB.names.husband=$("nameHusband").value||"Chồng"; DB.names.wife=$("nameWife").value||"Vợ"; saveDB(); render(); alert("Đã lưu tên!"); }
+function exportData(){ const blob=new Blob([JSON.stringify(DB,null,2)],{type:"application/json"}); const a=document.createElement("a"); a.href=URL.createObjectURL(blob); a.download="chi-tieu-backup.json"; a.click(); }
+function importData(ev){ const f=ev.target.files[0]; if(!f) return; const r=new FileReader(); r.onload=()=>{ try{ DB=JSON.parse(r.result); saveDB(); render(); alert("Đã nhập dữ liệu!"); }catch(e){ alert("File không đúng định dạng!"); } }; r.readAsText(f); }
+function resetData(){ if(!confirm("Xóa hết về mặc định?")) return; DB=JSON.parse(JSON.stringify(DEFAULT_DATA)); saveDB(); render(); }
+function txInMonth(m){ return DB.transactions.filter(t=>monthOf(t.date)===m); }
 function render(){
- let m=monthVal(); let s=monthStats(m);
- document.getElementById('incHusband').textContent=fmt(s.inH);
- document.getElementById('incWife').textContent=fmt(s.inW);
- document.getElementById('totalIn').textContent=fmt(s.totalIn);
- document.getElementById('totalOut').textContent=fmt(s.totalOut);
- document.getElementById('balance').textContent=fmt(s.bal);
- document.getElementById('monthLabel1').textContent='Tháng '+m;
- document.getElementById('incHusbandCount').textContent=state.names.husband+' • '+s.tx.filter(x=>x.type=='Thu'&&x.person=='Chồng').length+' khoản';
- document.getElementById('incWifeCount').textContent=state.names.wife+' • '+s.tx.filter(x=>x.type=='Thu'&&x.person=='Vợ').length+' khoản';
- document.getElementById('expenseRatio').textContent=s.totalIn?('Chi '+Math.round(s.totalOut/s.totalIn*100)+'% thu nhập'):'';
- let pct=s.totalIn?Math.max(0,Math.min(100,s.bal/s.totalIn*100)):0; document.getElementById('balanceBar').style.width=pct+'%'; document.getElementById('balanceNote').textContent=s.bal>=0?'Còn dư '+Math.round(pct)+'%':'⚠ Chi vượt thu!';
- let top=[...s.tx].filter(x=>x.type=='Chi').sort((a,b)=>b.amount-a.amount).slice(0,3);
- document.getElementById('top3').innerHTML=top.length?top.map((t,i)=>`<div class="flex justify-between py-2 border-b"><span>${i+1}. ${t.note} • ${t.cat} • ${t.date}</span><b class="text-red-600">${fmt(t.amount)}</b></div>`).join(''):'<p class="text-slate-400 text-sm">Chưa có khoản chi nào tháng này</p>';
- let envHtml=state.envelopes.map(e=>{let spent=s.tx.filter(x=>x.type=='Chi'&&x.env==e.id).reduce((a,x)=>a+x.amount,0); let left=e.budget-spent; let p=e.budget?Math.min(100,spent/e.budget*100):0; let color=left<0?'#dc2626':e.color; return `<div class="card !p-3"><div class="flex justify-between"><b>${e.name}</b><span class="badge" style="background:${e.color}22;color:${e.color}">${Math.round(p)}%</span></div><p class="text-xs mt-1">Đã chi: <b>${fmt(spent)}</b> / Ngân sách: ${fmt(e.budget)}</p><div class="progress mt-2"><div style="background:${color};width:${p}%"></div></div><p class="text-xs mt-1">Còn lại: <b style="color:${color}">${fmt(left)}</b> ${left<0?'⚠ Vượt ngân sách!':''}</p></div>`}).join('');
- document.getElementById('envelopeOverview').innerHTML=envHtml;
- document.getElementById('envelopeList').innerHTML=state.envelopes.map(e=>{let spent=s.tx.filter(x=>x.type=='Chi'&&x.env==e.id).reduce((a,x)=>a+x.amount,0); return `<div class="card"><div class="flex justify-between"><b>${e.name}</b><div class="flex gap-1"><button class="btn2 !py-1 !px-2 text-xs" onclick="editEnvelope('${e.id}')">Sửa</button><button class="btn2 !py-1 !px-2 text-xs !bg-red-50 !text-red-600" onclick="delEnvelope('${e.id}')">Xóa</button></div></div><p class="text-sm mt-2">Ngân sách: ${fmt(e.budget)} • Đã chi tháng này: ${fmt(spent)}</p></div>`}).join('');
- document.getElementById('catIn').innerHTML=state.categories.Thu.map(c=>`<div class="flex justify-between items-center bg-slate-50 p-2 rounded-lg"><span>💰 ${c}</span><span class="flex gap-1"><button class="btn2 !py-1 !px-2 text-xs" onclick="editCategory('Thu','${c}')">Sửa</button><button class="btn2 !py-1 !px-2 text-xs !bg-red-50 !text-red-600" onclick="delCategory('Thu','${c}')">Xóa</button></span></div>`).join('');
- document.getElementById('catOut').innerHTML=state.categories.Chi.map(c=>`<div class="flex justify-between items-center bg-slate-50 p-2 rounded-lg"><span>🛒 ${c}</span><span class="flex gap-1"><button class="btn2 !py-1 !px-2 text-xs" onclick="editCategory('Chi','${c}')">Sửa</button><button class="btn2 !py-1 !px-2 text-xs !bg-red-50 !text-red-600" onclick="delCategory('Chi','${c}')">Xóa</button></span></div>`).join('');
- let q=(document.getElementById('searchTx').value||'').toLowerCase(); let fc=document.getElementById('filterCat').value; let fp=document.getElementById('filterPerson').value; let ft=document.getElementById('filterType').value;
- let fcSel=document.getElementById('filterCat'); let allCats=[...new Set(state.tx.map(x=>x.cat))]; fcSel.innerHTML='<option value="">Tất cả danh mục</option>'+allCats.map(c=>`<option ${c==fc?'selected':''}>${c}</option>`).join('');
- let list=s.tx.filter(x=>(!q||(x.note+x.cat).toLowerCase().includes(q))&&(!fc||x.cat==fc)&&(!fp||x.person==fp)&&(!ft||x.type==ft)).sort((a,b)=>b.date.localeCompare(a.date));
- document.getElementById('txList').innerHTML=list.length?list.map(t=>`<div class="flex justify-between items-center py-2 border-b"><div><p class="font-bold">${t.type=='Thu'?'⬆':'⬇'} ${t.note} <span class="badge bg-slate-100">${t.cat}</span> <span class="badge bg-blue-50 text-blue-700">${t.person}</span></p><p class="text-xs text-slate-500">${t.date}</p></div><div class="flex gap-2 items-center"><b class="${t.type=='Thu'?'text-emerald-600':'text-red-600'}">${t.type=='Thu'?'+':'-'}${fmt(t.amount)}</b><button class="btn2 !py-1 !px-2 text-xs" onclick="openModal(${t.id})">Sửa</button><button class="btn2 !py-1 !px-2 text-xs !bg-red-50 !text-red-600" onclick="delTx(${t.id})">Xóa</button></div></div>`).join(''):'<p class="text-slate-400 text-sm">Chưa có giao dịch nào.</p>';
- let months=[...new Set(state.tx.map(x=>x.date.slice(0,7)))].sort();
- let rows=months.map(mm=>{let st=monthStats(mm); return {m:mm,...st}}).reverse();
- document.getElementById('monthTable').innerHTML='<table class="w-full text-sm"><tr class="bg-slate-100"><th class="p-2 text-left">Tháng</th><th class="p-2 text-right">Thu chồng</th><th class="p-2 text-right">Thu vợ</th><th class="p-2 text-right">Tổng thu</th><th class="p-2 text-right">Tổng chi</th><th class="p-2 text-right">Còn lại</th></tr>'+rows.map(r=>`<tr class="border-b"><td class="p-2 font-bold">${r.m}</td><td class="p-2 text-right">${fmt(r.inH)}</td><td class="p-2 text-right">${fmt(r.inW)}</td><td class="p-2 text-right text-emerald-600 font-bold">${fmt(r.totalIn)}</td><td class="p-2 text-right text-red-600 font-bold">${fmt(r.totalOut)}</td><td class="p-2 text-right font-bold">${fmt(r.bal)}</td></tr>`).join('')+'</table>';
- if(rows.length){let bi=[...rows].sort((a,b)=>b.totalIn-a.totalIn)[0]; let bo=[...rows].sort((a,b)=>b.totalOut-a.totalOut)[0]; let bs=[...rows].sort((a,b)=>b.bal-a.bal)[0]; document.getElementById('bestIn').textContent=bi.m+' • '+fmt(bi.totalIn); document.getElementById('bestOut').textContent=bo.m+' • '+fmt(bo.totalOut); document.getElementById('bestSave').textContent=bs.m+' • '+fmt(bs.bal);}
- let labels=months.slice(-12); let inData=labels.map(mm=>monthStats(mm).totalIn); let outData=labels.map(mm=>monthStats(mm).totalOut);
- if(chart1) chart1.destroy(); chart1=new Chart(document.getElementById('chartMonth'),{type:'bar',data:{labels,datasets:[{label:'Thu',data:inData,backgroundColor:'#10b981'},{label:'Chi',data:outData,backgroundColor:'#ef4444'}]},options:{responsive:true}});
- let catMap={}; s.tx.filter(x=>x.type=='Chi').forEach(x=>catMap[x.cat]=(catMap[x.cat]||0)+x.amount);
- if(chart2) chart2.destroy(); chart2=new Chart(document.getElementById('chartCat'),{type:'doughnut',data:{labels:Object.keys(catMap),datasets:[{data:Object.values(catMap),backgroundColor:['#f59e0b','#8b5cf6','#ec4899','#10b981','#3b82f6','#0f766e','#ef4444']}]},options:{responsive:true}});
- document.getElementById('nameHusband').value=state.names.husband; document.getElementById('nameWife').value=state.names.wife;
+  const m=currentMonth(); $("monthLabelTop").textContent=m; $("nameHusband").value=DB.names.husband; $("nameWife").value=DB.names.wife;
+  const txs=txInMonth(m);
+  const incH=txs.filter(t=>t.type==="Thu"&&(t.person==="Chồng"||t.person===DB.names.husband)).reduce((s,t)=>s+t.amount,0);
+  const incW=txs.filter(t=>t.type==="Thu"&&(t.person==="Vợ"||t.person===DB.names.wife)).reduce((s,t)=>s+t.amount,0);
+  const totalIn=txs.filter(t=>t.type==="Thu").reduce((s,t)=>s+t.amount,0);
+  const totalOut=txs.filter(t=>t.type==="Chi").reduce((s,t)=>s+t.amount,0);
+  const bal=totalIn-totalOut;
+  $("incHusband").textContent=fmt(incH); $("incWife").textContent=fmt(incW);
+  $("incHusbandCount").textContent=txs.filter(t=>t.type==="Thu"&&(t.person==="Chồng"||t.person===DB.names.husband)).length+" khoản thu";
+  $("incWifeCount").textContent=txs.filter(t=>t.type==="Thu"&&(t.person==="Vợ"||t.person===DB.names.wife)).length+" khoản thu";
+  $("totalIn").textContent=fmt(totalIn); $("totalOut").textContent=fmt(totalOut); $("balance").textContent=fmt(bal);
+  $("monthLabel1").textContent="Tháng "+m; $("expenseRatio").textContent= totalIn? Math.round(totalOut/totalIn*100)+"% thu nhập" : "Chưa có thu";
+  const bar=$("balanceBar"); const pct= totalIn? Math.max(4,Math.min(100,bal/totalIn*100)) : 50; bar.style.setProperty("--w",pct+"%"); bar.style.width=pct+"%";
+  $("balanceNote").textContent = bal>=0 ? "Tiết kiệm tốt ✨" : "Đang vượt chi ⚠️";
+  const top=[...txs.filter(t=>t.type==="Chi")].sort((a,b)=>b.amount-a.amount).slice(0,3);
+  $("top3").innerHTML = top.length? top.map(t=>`<div class="tx-item"><div class="tx-ic">${CAT_ICONS[t.cat]||"💰"}</div><div><b>${t.note||t.cat}</b><small>${t.date} • ${t.cat}</small></div><div class="tx-amt">${fmt(t.amount)}</div></div>`).join("") : `<p class="note">Chưa có khoản chi nào tháng này.</p>`;
+  const envHTML = DB.envelopes.map(e=>{
+    const spent=txs.filter(t=>t.type==="Chi"&&t.envelope===e.name).reduce((s,t)=>s+t.amount,0);
+    const p=e.limit? Math.min(100,Math.round(spent/e.limit*100)):0;
+    return `<div class="env-card"><div style="display:flex;justify-content:space-between"><span style="font-size:22px">${e.icon||"🏦"}</span><span style="font-size:11px;background:#FFF0F6;padding:4px 8px;border-radius:999px;font-weight:800;color:#FF2D78">${p}%</span></div><b>${e.name}</b><small style="display:block">${fmt(spent)} / ${fmt(e.limit)}</small><div class="env-progress"><div style="--w:${p}%;width:${p}%"></div></div><div class="tx-actions"><button class="mini-btn" onclick="editEnvelope(${e.id})">Sửa</button><button class="mini-btn" onclick="delEnvelope(${e.id})">Xóa</button></div></div>`;
+  }).join("");
+  $("envelopeOverview").innerHTML=envHTML; $("envelopeList").innerHTML=envHTML || `<p class="note">Chưa có hũ nào.</p>`;
+  const q=($("searchTx").value||"").toLowerCase(); const fc=$("filterCat").value; const fp=$("filterPerson").value; const ft=$("filterType").value;
+  let list=[...txs].sort((a,b)=>b.date.localeCompare(a.date));
+  if(q) list=list.filter(t=>(t.note+" "+t.cat).toLowerCase().includes(q));
+  if(fc) list=list.filter(t=>t.cat===fc); if(fp) list=list.filter(t=>t.person===fp); if(ft) list=list.filter(t=>t.type===ft);
+  $("txList").innerHTML = list.length? list.map(t=>`<div class="tx-item"><div class="tx-ic">${CAT_ICONS[t.cat]||(t.type==="Thu"?"💰":"💸")}</div><div><b>${t.note||t.cat}</b><small>${t.date} • ${t.person} • ${t.cat}${t.envelope?" • "+t.envelope:""}</small></div><div class="tx-amt ${t.type==="Thu"?"green":"red"}">${t.type==="Thu"?"+":"-"}${fmt(t.amount)}<small>${t.type}</small></div><div class="tx-actions"><button class="mini-btn" onclick="editTx(${t.id})">Sửa</button><button class="mini-btn" onclick="delTx(${t.id})">Xóa</button></div></div>`).join("") : `<p class="note">Chưa có giao dịch nào.</p>`;
+  $("catIn").innerHTML=(DB.categories.Thu||[]).map(c=>`<div class="cat-row"><span>💰 ${c}</span><button class="mini-btn" onclick="delCategory('Thu','${c}')">Xóa</button></div>`).join("");
+  $("catOut").innerHTML=(DB.categories.Chi||[]).map(c=>`<div class="cat-row"><span>${CAT_ICONS[c]||"💸"} ${c}</span><button class="mini-btn" onclick="delCategory('Chi','${c}')">Xóa</button></div>`).join("");
+  const months=[]; const now=new Date(); for(let i=11;i>=0;i--){ const d=new Date(now.getFullYear(),now.getMonth()-i,1); months.push(d.toISOString().slice(0,7)); }
+  const stats=months.map(mm=>{ const tt=DB.transactions.filter(t=>monthOf(t.date)===mm); return {m:mm,inn:tt.filter(t=>t.type==="Thu").reduce((s,t)=>s+t.amount,0), out:tt.filter(t=>t.type==="Chi").reduce((s,t)=>s+t.amount,0)}; });
+  const maxV=Math.max(1,...stats.map(s=>Math.max(s.inn,s.out)));
+  $("chartMonthFallback").innerHTML = stats.map((s,idx)=>`<div class="bar-wrap"><div style="display:flex;gap:2px;align-items:flex-end;justify-content:center;height:110px"><div class="bar bar-in" style="--h:${Math.max(4,s.inn/maxV*100)}%;height:${Math.max(4,s.inn/maxV*100)}%;width:10px;animation-delay:${idx*0.05}s"></div><div class="bar bar-out" style="--h:${Math.max(4,s.out/maxV*100)}%;height:${Math.max(4,s.out/maxV*100)}%;width:10px;animation-delay:${idx*0.07}s"></div></div><small>${s.m.slice(5)}</small></div>`).join("");
+  const catMap={}; txs.filter(t=>t.type==="Chi").forEach(t=>catMap[t.cat]=(catMap[t.cat]||0)+t.amount);
+  $("catLegend").innerHTML = Object.entries(catMap).map(([k,v])=>`<span>${CAT_ICONS[k]||"•"} ${k}: <b>${fmt(v)}</b></span>`).join("") || `<span>Chưa có chi tiêu</span>`;
+  const allMonths={}; DB.transactions.forEach(t=>{ const mm=monthOf(t.date); if(!allMonths[mm]) allMonths[mm]={inn:0,out:0}; if(t.type==="Thu") allMonths[mm].inn+=t.amount; else allMonths[mm].out+=t.amount; });
+  const arr=Object.entries(allMonths).map(([m,v])=>({m,...v,save:v.inn-v.out}));
+  if(arr.length){ $("bestIn").textContent = [...arr].sort((a,b)=>b.inn-a.inn)[0].m+" • "+fmt(Math.max(...arr.map(a=>a.inn))); $("bestOut").textContent=[...arr].sort((a,b)=>b.out-a.out)[0].m+" • "+fmt(Math.max(...arr.map(a=>a.out))); $("bestSave").textContent=[...arr].sort((a,b)=>b.save-a.save)[0].m+" • "+fmt(Math.max(...arr.map(a=>a.save))); }
+  $("monthTable").innerHTML=`<table><tr><th>Tháng</th><th>Thu</th><th>Chi</th><th>Còn lại</th></tr>${Object.entries(allMonths).sort().reverse().map(([m,v])=>`<tr><td>${m}</td><td>${fmt(v.inn)}</td><td style="color:#FF1744">${fmt(v.out)}</td><td style="font-weight:800">${fmt(v.inn-v.out)}</td></tr>`).join("")}</table>`;
+  fillSelects();
 }
-document.getElementById('monthPicker').addEventListener('change',render);
-setMonthDefault(); render();
-loadFromSheet();
+document.addEventListener("DOMContentLoaded",init);
+// Đóng modal khi bấm ra ngoài
+document.addEventListener("click",e=>{ if(e.target.id==="modal") closeModal(); });
