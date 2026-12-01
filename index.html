@@ -34,7 +34,11 @@
     <div class="top-actions"><button class="icon-btn ripple" onclick="showTab('stats',document.querySelector('[data-tab=stats]'))">🔔<i class="dot"></i></button><div class="avatar">S</div></div>
   </header>
 
-  <div class="greeting anim">
+  
+
+  <main id="mainContent">
+    <div id="tab-overview" class="tab-page">
+<div class="greeting anim">
     <div><p class="hi">Xin chào, Gia đình 👋</p><h1>Hôm nay chi tiêu<br><span class="grad-text">thật thông minh nhé.</span></h1></div>
     <input type="month" id="monthPicker" class="month-pill">
   </div>
@@ -70,9 +74,6 @@
     <div><span class="banner-badge">MỚI • TIẾT KIỆM</span><h3>Tiết kiệm tháng này<br>lên tới <b>20%</b></h3><p>Ăn nhà nhiều hơn, hũ tiền đầy hơn ✨</p><button class="banner-btn">Xem ngay →</button></div>
     <div class="banner-art">🎁</div>
   </section>
-
-  <main id="mainContent">
-    <div id="tab-overview" class="tab-page">
       <div class="card anim"><div class="card-head"><h3>Thu vs Chi <span>12 tháng gần nhất</span></h3><span class="pill">📊</span></div><div id="chartMonthFallback" class="bars"></div><canvas id="chartMonth" height="190" style="display:none"></canvas></div>
       <div class="card anim"><div class="card-head"><h3>Chi theo danh mục <span>tháng này</span></h3><span class="pill">🥧</span></div><canvas id="chartCat" height="190" style="display:none"></canvas><div id="catLegend" class="legend"></div></div>
       <div class="card anim"><div class="card-head"><h3>🔥 Top 3 khoản chi lớn nhất</h3></div><div id="top3"></div></div>

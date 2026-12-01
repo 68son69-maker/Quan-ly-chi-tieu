@@ -1,4 +1,4 @@
-/* js/data.js - Hũ tiền có thêm: goalName (tên mục tiêu), goalAmount (mục tiêu cần đạt), goalSaved (đã để dành), goalDate (ngày muốn đạt) - CHI SUA SO TIEN / HU / DANH MUC O DAY - GIU NGUYEN CAU TRUC CU */
+/* js/data.js - CHI SUA SO TIEN / HU / DANH MUC O DAY - GIU NGUYEN CAU TRUC CU */
 const DEFAULT_DATA = {
   names:{husband:"Chồng",wife:"Vợ"},
   categories:{Thu:["Lương chồng","Lương vợ","Thưởng","Khác"],Chi:["Ăn uống","Xăng xe","Học phí","Mua sắm","Điện nước","Giải trí"]},

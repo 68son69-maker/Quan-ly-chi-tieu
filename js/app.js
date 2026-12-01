@@ -174,21 +174,18 @@ function init(){
 }
 function showTab(tab,btn){
   curTab=tab;
-  updateOverviewVisibility();
-  // FIX: ẩn/hiện dứt khoát tất cả tab-page, không phụ thuộc vào thứ tự gọi render()
+  // Ẩn hết tab, hiện đúng tab được bấm - Trang chủ đã nằm trong tab-overview nên tự ẩn theo
   document.querySelectorAll(".tab-page").forEach(el=>{ el.classList.add("hidden"); el.classList.remove("tab-enter"); });
   const cur = $("tab-"+tab);
   if(cur){ cur.classList.remove("hidden"); void cur.offsetWidth; cur.classList.add("tab-enter"); }
-  // Bottom nav: chỉ có overview/trans/envelopes/settings, còn cats/stats thì map về settings để không mất active
   const navMap = {overview:"overview", trans:"trans", envelopes:"envelopes", settings:"settings", cats:"settings", stats:"settings"};
   const want = navMap[tab] || "overview";
   document.querySelectorAll(".nav-item").forEach(b=>b.classList.toggle("active", b.dataset.tab===want));
   window.scrollTo({top:0,behavior:"smooth"});
   render();
-  // Sau render() phải giữ lại trạng thái tab, vì render() không được động vào hidden nữa
+  // Sau render() giữ lại đúng tab đang mở
   document.querySelectorAll(".tab-page").forEach(el=>{ el.classList.add("hidden"); });
   if(cur){ cur.classList.remove("hidden"); cur.classList.add("tab-enter"); }
-  updateOverviewVisibility();
 }
 // ĐÃ BỎ listener trùng: chỉ dùng onclick trong HTML để tránh gọi showTab 2 lần
 function openModal(type){
