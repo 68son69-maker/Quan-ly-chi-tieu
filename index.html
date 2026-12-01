@@ -1,148 +1,115 @@
 <!DOCTYPE html>
 <html lang="vi">
 <head>
-<!-- CẤU TRÚC 3 FILE - SỬA ĐÚNG CHỖ, KHÔNG LỘN -->
-<!-- index.html : chỉ có khung giao diện, không có số tiền -->
-<!-- css/style.css : chỉ sửa màu, font, đẹp xấu -->
-<!-- js/data.js : chỉ sửa số tiền, hũ tiền, danh mục -->
-<!-- js/app.js : chỉ sửa nút bấm, tính toán, thêm chức năng -->
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Quản Lý Chi Tiêu Gia Đình - Bản Hoàn Hảo</title>
-<script src="https://cdn.tailwindcss.com"></script>
-<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Quản Lý Chi Tiêu Gia Đình - Bản MoMo</title>
 <link rel="stylesheet" href="css/style.css">
 <link rel="manifest" href="manifest.json">
-<meta name="theme-color" content="#0f766e">
+<meta name="theme-color" content="#E51E6B">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Chi Tiêu">
 </head>
 <body>
-<div class="max-w-7xl mx-auto p-3 md:p-6">
-<!-- HEADER -->
-<div class="flex flex-col md:flex-row md:items-center justify-between gap-3 mb-4">
-<div>
-<h1 class="text-2xl md:text-3xl font-black text-slate-900">💰 Quản Lý Chi Tiêu Gia Đình</h1>
-<p class="text-slate-500 text-sm">Thu nhập vợ chồng • Hũ tiền • Thống kê theo tháng • Sửa không sợ hỏng</p>
-</div>
-<div class="flex gap-2 items-center">
-<input type="month" id="monthPicker" class="w-auto !w-[180px]">
-<button class="btn" onclick="openModal()">+ Thêm giao dịch</button>
-</div>
+<div class="app-shell">
+  <header class="topbar anim">
+    <div class="brand"><div class="logo">M</div><div><div class="brand-name">Chi Tiêu <span class="vip">MoMo VIP</span></div><div class="brand-sub">Quản lý thông minh • Tháng <span id="monthLabelTop"></span></div></div></div>
+    <div class="top-actions"><button class="icon-btn ripple" onclick="showTab('stats',document.querySelector('[data-tab=stats]'))">🔔<i class="dot"></i></button><div class="avatar">S</div></div>
+  </header>
+
+  <div class="greeting anim">
+    <div><p class="hi">Xin chào, Gia đình 👋</p><h1>Hôm nay chi tiêu<br><span class="grad-text">thật thông minh nhé.</span></h1></div>
+    <input type="month" id="monthPicker" class="month-pill">
+  </div>
+
+  <section class="hero anim">
+    <div class="blob b1"></div><div class="blob b2"></div><div class="shine"></div>
+    <div class="hero-top"><span class="chip">💳 Số dư còn lại</span><span class="chip chip-light" id="balanceNote">Tiết kiệm tốt</span></div>
+    <p id="balance" class="hero-balance">0 ₫</p>
+    <div class="hero-cardno">•••• 8888 &nbsp;•&nbsp; GOLD CARD &nbsp;•&nbsp; MOMO FAMILY</div>
+    <div class="hero-progress"><div id="balanceBar"></div></div>
+    <div class="hero-stats">
+      <div class="hs glass"><span class="hs-label"><i class="ic ic-in">↑</i> Tổng thu</span><b id="totalIn">0 ₫</b><small id="monthLabel1"></small></div>
+      <div class="hs glass"><span class="hs-label"><i class="ic ic-out">↓</i> Tổng chi</span><b id="totalOut">0 ₫</b><small id="expenseRatio"></small></div>
+    </div>
+  </section>
+
+  <div class="income-grid">
+    <button class="income-card inc-pink anim ripple" onclick="openIncomeModal('Chồng')"><div class="inc-icon">👨‍💼</div><div><small>THU NHẬP CỦA CHỒNG</small><b id="incHusband">0 ₫</b><span id="incHusbandCount"></span></div><span class="inc-arrow">›</span></button>
+    <button class="income-card inc-violet anim ripple" onclick="openIncomeModal('Vợ')"><div class="inc-icon">👩‍💼</div><div><small>THU NHẬP CỦA VỢ</small><b id="incWife">0 ₫</b><span id="incWifeCount"></span></div><span class="inc-arrow">›</span></button>
+  </div>
+
+  <h2 class="sec-title anim">Thao tác nhanh</h2>
+  <div class="quick-grid">
+    <button class="quick q-pink anim ripple" onclick="openModal('Thu')"><span class="q-ic">↑</span>Thêm Thu</button>
+    <button class="quick q-rose anim ripple" onclick="openModal('Chi')"><span class="q-ic">↓</span>Thêm Chi</button>
+    <button class="quick q-violet anim ripple" onclick="showTab('envelopes',document.querySelector('[data-tab=envelopes]'))"><span class="q-ic">🏦</span>Hũ tiền</button>
+    <button class="quick q-amber anim ripple" onclick="showTab('trans',document.querySelector('[data-tab=trans]'))"><span class="q-ic">🧾</span>Giao dịch</button>
+    <button class="quick q-sky anim ripple" onclick="showTab('stats',document.querySelector('[data-tab=stats]'))"><span class="q-ic">📊</span>Thống kê</button>
+    <button class="quick q-mint anim ripple" onclick="showTab('cats',document.querySelector('[data-tab=cats]'))"><span class="q-ic">🏷️</span>Danh mục</button>
+  </div>
+
+  <section class="banner anim ripple" onclick="showTab('stats',document.querySelector('[data-tab=stats]'))">
+    <div><span class="banner-badge">MỚI • TIẾT KIỆM</span><h3>Tiết kiệm tháng này<br>lên tới <b>20%</b></h3><p>Ăn nhà nhiều hơn, hũ tiền đầy hơn ✨</p><button class="banner-btn">Xem ngay →</button></div>
+    <div class="banner-art">🎁</div>
+  </section>
+
+  <main id="mainContent">
+    <div id="tab-overview" class="tab-page">
+      <div class="card anim"><div class="card-head"><h3>Thu vs Chi <span>12 tháng gần nhất</span></h3><span class="pill">📊</span></div><div id="chartMonthFallback" class="bars"></div><canvas id="chartMonth" height="190" style="display:none"></canvas></div>
+      <div class="card anim"><div class="card-head"><h3>Chi theo danh mục <span>tháng này</span></h3><span class="pill">🥧</span></div><canvas id="chartCat" height="190" style="display:none"></canvas><div id="catLegend" class="legend"></div></div>
+      <div class="card anim"><div class="card-head"><h3>🔥 Top 3 khoản chi lớn nhất</h3></div><div id="top3"></div></div>
+      <div class="card anim"><div class="card-head"><h3>🏦 Hũ tiền tháng này</h3><button class="link-btn" onclick="showTab('envelopes',document.querySelector('[data-tab=envelopes]'))">Tất cả ›</button></div><div id="envelopeOverview" class="env-grid"></div></div>
+    </div>
+    <div id="tab-trans" class="tab-page hidden">
+      <div class="card filters"><input id="searchTx" placeholder="🔍 Tìm ghi chú, danh mục..." oninput="render()"><div class="filter-row"><select id="filterCat" onchange="render()"><option value="">Tất cả danh mục</option></select><select id="filterPerson" onchange="render()"><option value="">Tất cả người</option><option value="Chồng">Chồng</option><option value="Vợ">Vợ</option><option value="Chung">Chung</option></select><select id="filterType" onchange="render()"><option value="">Thu + Chi</option><option value="Thu">Chỉ Thu</option><option value="Chi">Chỉ Chi</option></select></div></div>
+      <div class="card"><div id="txList"></div></div>
+    </div>
+    <div id="tab-envelopes" class="tab-page hidden">
+      <div class="flex-between"><h3 class="h3">Các hũ tiền</h3><button class="btn ripple" onclick="addEnvelope()">+ Thêm hũ mới</button></div>
+      <div id="envelopeList" class="env-grid"></div>
+      <p class="note">* Sửa / Xóa hũ không làm mất giao dịch cũ. Giao dịch cũ vẫn giữ nguyên lịch sử.</p>
+    </div>
+    <div id="tab-cats" class="tab-page hidden">
+      <div class="cat-grid"><div class="card"><div class="flex-between"><h3>Danh mục THU</h3><button class="btn btn-sm ripple" onclick="addCategory('Thu')">+ Thêm</button></div><div id="catIn" class="cat-list"></div></div>
+      <div class="card"><div class="flex-between"><h3>Danh mục CHI</h3><button class="btn btn-sm ripple" onclick="addCategory('Chi')">+ Thêm</button></div><div id="catOut" class="cat-list"></div></div></div>
+    </div>
+    <div id="tab-stats" class="tab-page hidden">
+      <div class="stat-grid"><div class="card stat"><p>THÁNG THU NHIỀU NHẤT</p><b id="bestIn"></b></div><div class="card stat"><p>THÁNG CHI NHIỀU NHẤT</p><b id="bestOut" class="red"></b></div><div class="card stat"><p>THÁNG TIẾT KIỆM NHẤT</p><b id="bestSave" class="green"></b></div></div>
+      <div class="card"><h3 class="h3">Bảng tổng kết từng tháng</h3><div id="monthTable" class="table-wrap"></div></div>
+    </div>
+    <div id="tab-settings" class="tab-page hidden">
+      <div class="card settings-card"><h3>Đổi tên vợ chồng</h3><div class="two-col"><div><label>Tên chồng</label><input id="nameHusband" value="Chồng"></div><div><label>Tên vợ</label><input id="nameWife" value="Vợ"></div></div><button class="btn w-full ripple" onclick="saveNames()">Lưu tên</button><hr><h3>Dữ liệu</h3><div class="btn-row"><button class="btn2 ripple" onclick="exportData()">⬇ Xuất JSON</button><button class="btn2 ripple" onclick="document.getElementById('importFile').click()">⬆ Nhập dữ liệu</button><input type="file" id="importFile" class="hidden" onchange="importData(event)"></div><button class="btn-danger w-full ripple" onclick="resetData()">🗑 Xóa hết, về mặc định</button><p class="note">Dữ liệu lưu trong trình duyệt (localStorage). Xuất JSON để sao lưu, mang qua máy khác.</p></div>
+    </div>
+  </main>
+  <p class="footer">App Quản Lý Chi Tiêu Gia Đình • Bản MoMo • Hiệu ứng macOS</p>
 </div>
 
-<!-- TABS -->
-<div class="flex gap-2 overflow-x-auto pb-2 mb-3" id="tabs">
-<button class="tab-btn active" onclick="showTab('overview',this)">📊 Tổng quan</button>
-<button class="tab-btn" onclick="showTab('trans',this)">🧾 Giao dịch</button>
-<button class="tab-btn" onclick="showTab('envelopes',this)">🏦 Hũ tiền</button>
-<button class="tab-btn" onclick="showTab('cats',this)">🏷️ Danh mục</button>
-<button class="tab-btn" onclick="showTab('stats',this)">📈 Thống kê tháng</button>
-<button class="tab-btn" onclick="showTab('settings',this)">⚙️ Cài đặt</button>
-</div>
+<nav class="bottom-nav">
+  <button class="nav-item active" data-tab="overview" onclick="showTab('overview',this)">🏠<span>Trang chủ</span><i class="nav-dot"></i></button>
+  <button class="nav-item" data-tab="trans" onclick="showTab('trans',this)">🧾<span>Giao dịch</span><i class="nav-dot"></i></button>
+  <button class="nav-fab ripple" onclick="openModal()" aria-label="Thêm giao dịch"><span class="fab-plus">+</span></button>
+  <button class="nav-item" data-tab="envelopes" onclick="showTab('envelopes',this)">🏦<span>Hũ tiền</span><i class="nav-dot"></i></button>
+  <button class="nav-item" data-tab="settings" onclick="showTab('settings',this)">⋯<span>Thêm</span><i class="nav-dot"></i></button>
+</nav>
 
-<!-- OVERVIEW -->
-<div id="tab-overview">
-<div class="grid grid-cols-2 lg:grid-cols-5 gap-3 mb-4">
-<div class="card !bg-blue-50"><p class="text-xs font-bold text-blue-600">THU NHẬP CỦA CHỒNG</p><p id="incHusband" class="text-xl font-black mt-1">0 ₫</p><p id="incHusbandCount" class="text-xs text-slate-500"></p></div>
-<div class="card !bg-pink-50"><p class="text-xs font-bold text-pink-600">THU NHẬP CỦA VỢ</p><p id="incWife" class="text-xl font-black mt-1">0 ₫</p><p id="incWifeCount" class="text-xs text-slate-500"></p></div>
-<div class="card !bg-emerald-50"><p class="text-xs font-bold text-emerald-600">TỔNG THU</p><p id="totalIn" class="text-xl font-black mt-1">0 ₫</p><p class="text-xs text-slate-500" id="monthLabel1"></p></div>
-<div class="card !bg-red-50"><p class="text-xs font-bold text-red-600">TỔNG CHI</p><p id="totalOut" class="text-xl font-black mt-1">0 ₫</p><p class="text-xs text-slate-500" id="expenseRatio"></p></div>
-<div class="card !bg-amber-50 col-span-2 lg:col-span-1"><p class="text-xs font-bold text-amber-700">SỐ DƯ CÒN LẠI</p><p id="balance" class="text-xl font-black mt-1">0 ₫</p><div class="progress mt-2"><div id="balanceBar" style="background:#0f766e;width:50%"></div></div><p id="balanceNote" class="text-xs mt-1"></p></div>
+<div id="modal" class="modal hidden">
+  <div class="modal-sheet">
+    <div class="sheet-handle"></div>
+    <h3 id="modalTitle">Thêm giao dịch</h3>
+    <div class="seg"><button id="btnThu" onclick="setType('Thu')">⬆ THU</button><button id="btnChi" onclick="setType('Chi')">⬇ CHI</button></div>
+    <label>Người</label><select id="fPerson"><option>Chồng</option><option>Vợ</option><option>Chung</option></select>
+    <label>Danh mục</label><select id="fCat"></select>
+    <label>Hũ tiền (chỉ khi Chi)</label><select id="fEnvelope"></select>
+    <label>Số tiền (VND)</label><input id="fAmount" type="number" placeholder="Ví dụ 500000">
+    <label>Ngày</label><input id="fDate" type="date">
+    <label>Ghi chú</label><input id="fNote" placeholder="Ví dụ: Lương tháng 11, Xăng xe...">
+    <div class="modal-actions"><button class="btn flex-1 ripple" onclick="saveTx()">Lưu giao dịch</button><button class="btn2 flex-1 ripple" onclick="closeModal()">Đóng</button></div>
+  </div>
 </div>
-<div class="grid md:grid-cols-2 gap-4">
-<div class="card"><h3 class="font-bold mb-2">Thu vs Chi - 12 tháng gần nhất</h3><canvas id="chartMonth" height="200"></canvas></div>
-<div class="card"><h3 class="font-bold mb-2">Chi theo danh mục - tháng này</h3><canvas id="chartCat" height="200"></canvas></div>
-</div>
-<div class="card mt-4"><h3 class="font-bold mb-2">🔥 Top 3 khoản chi lớn nhất tháng này</h3><div id="top3"></div></div>
-<div class="card mt-4"><h3 class="font-bold mb-2">🏦 Hũ tiền tháng này</h3><div id="envelopeOverview" class="grid md:grid-cols-3 gap-3"></div></div>
-</div>
-
-<!-- TRANSACTIONS -->
-<div id="tab-trans" class="hidden">
-<div class="card mb-3 flex flex-col md:flex-row gap-2">
-<input id="searchTx" placeholder="🔍 Tìm ghi chú, danh mục..." oninput="render()">
-<select id="filterCat" onchange="render()"><option value="">Tất cả danh mục</option></select>
-<select id="filterPerson" onchange="render()"><option value="">Tất cả người</option><option value="Chồng">Chồng</option><option value="Vợ">Vợ</option><option value="Chung">Chung</option></select>
-<select id="filterType" onchange="render()"><option value="">Thu + Chi</option><option value="Thu">Chỉ Thu</option><option value="Chi">Chỉ Chi</option></select>
-</div>
-<div class="card"><div id="txList"></div></div>
-</div>
-
-<!-- ENVELOPES -->
-<div id="tab-envelopes" class="hidden">
-<div class="flex justify-between items-center mb-3"><h3 class="font-bold text-lg">Các hũ tiền / Thư mục tiền</h3><button class="btn" onclick="addEnvelope()">+ Thêm hũ mới</button></div>
-<div id="envelopeList" class="grid md:grid-cols-3 gap-3"></div>
-<p class="text-xs text-slate-500 mt-2">* Sửa / Xóa hũ không làm mất giao dịch cũ. Giao dịch cũ vẫn giữ nguyên lịch sử.</p>
-</div>
-
-<!-- CATEGORIES -->
-<div id="tab-cats" class="hidden">
-<div class="grid md:grid-cols-2 gap-4">
-<div class="card"><div class="flex justify-between"><h3 class="font-bold">Danh mục THU</h3><button class="btn !py-2" onclick="addCategory('Thu')">+ Thêm</button></div><div id="catIn" class="mt-3 space-y-2"></div></div>
-<div class="card"><div class="flex justify-between"><h3 class="font-bold">Danh mục CHI</h3><button class="btn !py-2" onclick="addCategory('Chi')">+ Thêm</button></div><div id="catOut" class="mt-3 space-y-2"></div></div>
-</div>
-</div>
-
-<!-- STATS -->
-<div id="tab-stats" class="hidden">
-<div class="grid md:grid-cols-3 gap-3 mb-4">
-<div class="card text-center"><p class="text-xs font-bold">THÁNG THU NHIỀU NHẤT</p><p id="bestIn" class="font-black text-lg mt-1"></p></div>
-<div class="card text-center"><p class="text-xs font-bold">THÁNG CHI NHIỀU NHẤT</p><p id="bestOut" class="font-black text-lg mt-1 text-red-600"></p></div>
-<div class="card text-center"><p class="text-xs font-bold">THÁNG TIẾT KIỆM NHẤT</p><p id="bestSave" class="font-black text-lg mt-1 text-emerald-600"></p></div>
-</div>
-<div class="card"><h3 class="font-bold mb-3">Bảng tổng kết từng tháng</h3><div id="monthTable" class="overflow-x-auto"></div></div>
-</div>
-
-<!-- SETTINGS -->
-<div id="tab-settings" class="hidden">
-<div class="card max-w-2xl space-y-3">
-<h3 class="font-bold">Đổi tên vợ chồng</h3>
-<div class="grid grid-cols-2 gap-2"><div><label class="text-xs font-bold">Tên chồng</label><input id="nameHusband" value="Chồng"></div><div><label class="text-xs font-bold">Tên vợ</label><input id="nameWife" value="Vợ"></div></div>
-<button class="btn" onclick="saveNames()">Lưu tên</button>
-<hr>
-<h3 class="font-bold">Dữ liệu</h3>
-<div class="flex gap-2 flex-wrap">
-<button class="btn2" onclick="exportData()">⬇ Xuất dữ liệu JSON</button>
-<button class="btn2" onclick="document.getElementById('importFile').click()">⬆ Nhập dữ liệu</button>
-<input type="file" id="importFile" class="hidden" onchange="importData(event)">
-<button class="btn2 !bg-red-100 !text-red-700" onclick="resetData()">🗑 Xóa hết, về mặc định</button>
-</div>
-<p class="text-xs text-slate-500">Dữ liệu lưu trong trình duyệt của bạn (localStorage). Xuất JSON để sao lưu, mang qua máy khác.</p>
-</div>
-</div>
-
-<p class="text-center text-xs text-slate-400 mt-6">App Quản Lý Chi Tiêu Gia Đình • Làm bởi Meta AI cho gia đình bạn • Tách thư mục: Tổng quan / Giao dịch / Hũ tiền / Danh mục / Thống kê / Cài đặt</p>
-</div>
-
-<!-- MODAL -->
-<div id="modal" class="fixed inset-0 bg-black/50 hidden items-center justify-center p-3 z-50">
-<div class="bg-white rounded-2xl w-full max-w-lg p-5 max-h-[90vh] overflow-y-auto">
-<h3 class="font-black text-lg mb-3" id="modalTitle">Thêm giao dịch</h3>
-<div class="space-y-2">
-<div class="grid grid-cols-2 gap-2"><button id="btnThu" class="btn" onclick="setType('Thu')">⬆ THU</button><button id="btnChi" class="btn2" onclick="setType('Chi')">⬇ CHI</button></div>
-<div><label class="text-xs font-bold">Người</label><select id="fPerson"><option>Chồng</option><option>Vợ</option><option>Chung</option></select></div>
-<div><label class="text-xs font-bold">Danh mục</label><select id="fCat"></select></div>
-<div><label class="text-xs font-bold">Hũ tiền (chỉ khi Chi)</label><select id="fEnvelope"></select></div>
-<div><label class="text-xs font-bold">Số tiền (VND)</label><input id="fAmount" type="number" placeholder="Ví dụ 500000"></div>
-<div><label class="text-xs font-bold">Ngày</label><input id="fDate" type="date"></div>
-<div><label class="text-xs font-bold">Ghi chú</label><input id="fNote" placeholder="Ví dụ: Lương tháng 11, Xăng xe..."></div>
-</div>
-<div class="flex gap-2 mt-4"><button class="btn flex-1" onclick="saveTx()">Lưu</button><button class="btn2 flex-1" onclick="closeModal()">Đóng</button></div>
-</div>
-</div>
-
-
-  <!-- JS: nạp dữ liệu TRƯỚC, rồi mới nạp chức năng -->
-  <script src="js/data.js"></script>
-  <script src="js/app.js"></script>
-  <script>
-  if ('serviceWorker' in navigator) {
-    window.addEventListener('load', () => {
-      navigator.serviceWorker.register('./sw.js').catch(e => console.log('SW lỗi:', e));
-    });
-  }
-</script>
+<script src="js/data.js"></script>
+<script src="js/app.js"></script>
+<script>if('serviceWorker' in navigator){window.addEventListener('load',()=>{navigator.serviceWorker.register('./sw.js').catch(()=>{})})}</script>
 </body>
 </html>
