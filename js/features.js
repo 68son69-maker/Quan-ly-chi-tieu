@@ -57,7 +57,7 @@ function featDraw(f, c){
 addFeature({
   id: "soSanh",
   tab: "overview",
-  css: ".ss-up{color:#FF1744;font-weight:800}.ss-down{color:#00C853;font-weight:800}.ss-row{display:flex;justify-content:space-between;font-size:13px;padding:6px 0}",
+  css: ".ss-up{color:var(--red);font-weight:800}.ss-down{color:var(--green);font-weight:800}.ss-row{display:flex;justify-content:space-between;font-size:13px;padding:6px 0}",
   html: c => {
     let verdict;
     if(!c.totalOut) verdict = `<span class="note">Tháng này chưa có khoản chi nào để so sánh.</span>`;

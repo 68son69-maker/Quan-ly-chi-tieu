@@ -1,8 +1,9 @@
-/* js/app.js - CHI SUA NUT BAM / TINH TOAN O DAY - GIU NGUYEN TEN HAM + ID CU */
+/* KHU CHUC NANG (js/app.js) - CHI SUA NUT BAM / TINH TOAN O DAY - GIU NGUYEN TEN HAM + ID CU */
 let curType="Chi", curTab="overview", editId=null;
 const $=id=>document.getElementById(id);
 const fmt=n=>new Intl.NumberFormat("vi-VN").format(n||0)+" ₫";
 const monthOf=d=>(d||"").slice(0,7);
+const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const pad2=n=>String(n).padStart(2,"0");
 const monthStr=d=>d.getFullYear()+"-"+pad2(d.getMonth()+1);
 const todayStr=()=>{ const d=new Date(); return monthStr(d)+"-"+pad2(d.getDate()); };
@@ -36,31 +37,50 @@ function addToGoal(id){
   const n=toNum(prompt("Nạp thêm bao nhiêu vào mục tiêu '"+(e.goalName||e.name)+"'? (VND)\nĐã có: "+fmt(e.goalSaved||0)+" / "+fmt(e.goalAmount))||"0")||0;
   if(!n) return;
   e.goalSaved=(e.goalSaved||0)+n;
-  // Tự ghi 1 giao dịch Chi vào hũ để tiền không bị lệch: để dành = chi vào hũ
-  DB.transactions.push({id:Date.now(),type:"Chi",person:isAdminUser()?"Chung":(getCurrentUser()?.person==="husband"?DB.names.husband:DB.names.wife),cat:"Để dành mục tiêu",amount:n,date:todayStr(),note:"Nạp vào mục tiêu: "+(e.goalName||e.name),envelope:e.name});
+  // Tiền để dành KHÔNG phải chi tiêu: chỉ ghi vào nhật ký của mục tiêu, không tạo giao dịch, không trừ hạn mức hũ
+  if(!e.goalLog) e.goalLog=[];
+  e.goalLog.push({id:Date.now(),date:todayStr(),amount:n,by:isAdminUser()?"Admin":((getCurrentUser()||{}).name||"")});
   saveDB(); render();
   if(e.goalSaved>=e.goalAmount) alert("🎉 CHÚC MỪNG! Đã đạt mục tiêu '"+(e.goalName||e.name)+"' - "+fmt(e.goalSaved)+"!");
   else alert("Đã nạp "+fmt(n)+" vào mục tiêu. Còn thiếu "+fmt(e.goalAmount-e.goalSaved)+" nữa là đạt!");
 }
+function withdrawFromGoal(id){
+  const e=DB.envelopes.find(x=>x.id===id); if(!e||!e.goalAmount) return;
+  const saved=e.goalSaved||0; if(!saved) return alert("Chưa có tiền để dành để rút lại!");
+  const n=Math.min(saved,toNum(prompt("Rút lại bao nhiêu từ mục tiêu '"+(e.goalName||e.name)+"'? (VND)\nĐang có: "+fmt(saved))));
+  if(!n) return;
+  e.goalSaved=saved-n; if(!e.goalLog) e.goalLog=[];
+  e.goalLog.push({id:Date.now(),date:todayStr(),amount:-n,by:isAdminUser()?"Admin":((getCurrentUser()||{}).name||"")});
+  saveDB(); render(); alert("Đã rút lại "+fmt(n)+". Còn để dành "+fmt(e.goalSaved)+".");
+}
+// Dữ liệu cũ: các khoản "Để dành mục tiêu" từng bị ghi là Chi -> chuyển vào nhật ký của mục tiêu (không mất thông tin)
+function migrateGoalSavings(){
+  const old=DB.transactions.filter(t=>t.cat==="Để dành mục tiêu" && DB.envelopes.some(e=>e.name===t.envelope));
+  if(!old.length) return;
+  old.forEach(t=>{ const e=DB.envelopes.find(x=>x.name===t.envelope); if(!e.goalLog) e.goalLog=[]; e.goalLog.push({id:t.id,date:t.date,amount:t.amount,by:t.person}); });
+  const ids=new Set(old.map(t=>t.id));
+  DB.transactions=DB.transactions.filter(t=>!ids.has(t.id));
+  saveDB();
+}
 function delEnvelopeGoal(id){
   const e=DB.envelopes.find(x=>x.id===id); if(!e) return;
   if(!confirm("Xóa mục tiêu của hũ '"+e.name+"' ? Tiền đã để dành vẫn giữ nguyên.")) return;
-  e.goalName=""; e.goalAmount=0; e.goalSaved=0; e.goalDate="";
+  e.goalName=""; e.goalAmount=0; e.goalSaved=0; e.goalDate=""; e.goalLog=[];
   saveDB(); render();
 }
 function goalProgressHTML(e){
   if(!e.goalAmount) return `<button class="mini-btn" onclick="setEnvelopeGoal(${e.id})">🎯 Đặt mục tiêu</button>`;
   const saved=e.goalSaved||0; const p=Math.min(100,Math.round(saved/e.goalAmount*100));
   const remain=e.goalAmount-saved;
-  const dateTxt=e.goalDate ? `<small style="display:block;color:#8A8A9E">🎯 Hạn: ${e.goalDate}</small>` : "";
-  const done = saved>=e.goalAmount ? `<div style="color:#00C853;font-weight:800;font-size:12px;margin-top:4px">🎉 ĐÃ ĐẠT MỤC TIÊU!</div>` : `<small style="display:block;color:#FF2D78;font-weight:700">Còn thiếu ${fmt(Math.max(0,remain))}</small>`;
-  return `<div style="margin-top:10px;border-top:1px dashed #FFD1E3;padding-top:8px">
-    <div style="display:flex;justify-content:space-between;align-items:center"><b>🎯 ${e.goalName||e.name}</b><span style="font-size:11px;background:#FFF0F6;padding:4px 8px;border-radius:999px;font-weight:800;color:#FF2D78">${p}%</span></div>
+  const dateTxt=e.goalDate ? `<small style="display:block;color:var(--muted)">🎯 Hạn: ${esc(e.goalDate)}</small>` : "";
+  const done = saved>=e.goalAmount ? `<div style="color:var(--green);font-weight:800;font-size:12px;margin-top:4px">🎉 ĐÃ ĐẠT MỤC TIÊU!</div>` : `<small style="display:block;color:var(--pink);font-weight:700">Còn thiếu ${fmt(Math.max(0,remain))}</small>`;
+  return `<div style="margin-top:10px;border-top:1px dashed var(--pink-dash);padding-top:8px">
+    <div style="display:flex;justify-content:space-between;align-items:center"><b>🎯 ${esc(e.goalName||e.name)}</b><span style="font-size:11px;background:var(--pink-soft);padding:4px 8px;border-radius:999px;font-weight:800;color:var(--pink)">${p}%</span></div>
     <small style="display:block">${fmt(saved)} / ${fmt(e.goalAmount)}</small>
     ${dateTxt}
-    <div class="env-progress" style="margin-top:6px"><div style="--w:${p}%;width:${p}%;background:linear-gradient(90deg,#FF2D78,#A100F2)"></div></div>
+    <div class="env-progress" style="margin-top:6px"><div style="--w:${p}%;width:${p}%;background:linear-gradient(90deg,var(--pink),var(--violet))"></div></div>
     ${done}
-    <div class="tx-actions" style="margin-top:6px"><button class="mini-btn" onclick="addToGoal(${e.id})">+ Nạp tiền</button><button class="mini-btn" onclick="setEnvelopeGoal(${e.id})">Sửa mục tiêu</button><button class="mini-btn" onclick="delEnvelopeGoal(${e.id})">Xóa mục tiêu</button></div>
+    <div class="tx-actions" style="margin-top:6px"><button class="mini-btn" onclick="addToGoal(${e.id})">+ Nạp tiền</button><button class="mini-btn" onclick="withdrawFromGoal(${e.id})">Rút lại</button><button class="mini-btn" onclick="setEnvelopeGoal(${e.id})">Sửa mục tiêu</button><button class="mini-btn" onclick="delEnvelopeGoal(${e.id})">Xóa mục tiêu</button></div>
   </div>`;
 }
 
@@ -165,13 +185,16 @@ function renderIssuedPass(){
   const el=$("issuedPassList"); if(!el) return;
   const list=getIssuedPass();
     const labelP = p => p==="husband" ? "Chỉ thấy Chồng + Chung" : p==="wife" ? "Chỉ thấy Vợ + Chung" : p==="all" ? "Thấy tất cả (như Admin)" : "Chỉ thấy của mình + Chung";
-  el.innerHTML = list.length ? list.map(x=>`<div class="cat-row"><span>👤 <b>${x.name}</b><small style="display:block;color:#8A8A9E">${labelP(x.person||"wife")} • Cấp ngày ${x.createdAt}</small></span><button class="mini-btn" onclick="delIssuedPass(${x.id})">Xóa</button></div>`).join("") : `<p class="note">Chưa cấp mật khẩu nào.</p>`;
+  el.innerHTML = list.length ? list.map(x=>`<div class="cat-row"><span>👤 <b>${esc(x.name)}</b><small style="display:block;color:var(--muted)">${labelP(x.person||"wife")} • Cấp ngày ${x.createdAt}</small></span><button class="mini-btn" onclick="delIssuedPass(${x.id})">Xóa</button></div>`).join("") : `<p class="note">Chưa cấp mật khẩu nào.</p>`;
 }
 
 function init(){
+  migrateGoalSavings();
   const now=monthStr(new Date());
   if(!$("monthPicker").value) $("monthPicker").value=now;
   $("monthPicker").onchange=render;
+  $("monthPicker2").onchange=()=>{ if($("monthPicker2").value) $("monthPicker").value=$("monthPicker2").value; render(); };
+  $("allMonths").onchange=render;
   // Hiệu ứng macOS: stagger cho các thẻ khi mở app
   document.querySelectorAll(".anim").forEach((el,i)=>{ el.style.animationDelay=(i*0.07)+"s"; });
   if(!checkLogin()) return;
@@ -205,20 +228,21 @@ function openIncomeModal(who){
   if(!isAdminUser()){ const _u=getCurrentUser(); const _mine=(_u&&_u.person==="husband")?"Chồng":"Vợ"; if(who!==_mine) return alert("Bạn chỉ được sửa thu nhập của chính mình!"); }
   const amount=prompt("Nhập thu nhập mới của "+who+" (VND, chỉ nhập số):");
   if(amount===null) return; const n=parseInt(String(amount).replace(/\D/g,""))||0;
-  const d=currentMonth(); const cat = who==="Chồng" ? "Lương chồng" : "Lương vợ";
-  DB.transactions = DB.transactions.filter(t=>!(t.type==="Thu"&&t.person===who&&monthOf(t.date)===d&&t.cat===cat));
-  if(n) DB.transactions.push({id:Date.now(),type:"Thu",person:who,cat:cat,amount:n,date:d+"-05",note:"Thu nhập "+who,envelope:""});
+  const d=currentMonth(); const cat = who==="Chồng" ? "Lương chồng" : "Lương vợ"; const pn = who==="Chồng" ? DB.names.husband : DB.names.wife;
+  DB.transactions = DB.transactions.filter(t=>!(t.type==="Thu"&&(t.person===who||t.person===pn)&&monthOf(t.date)===d&&t.cat===cat));
+  if(n) DB.transactions.push({id:Date.now(),type:"Thu",person:pn,cat:cat,amount:n,date:d+"-05",note:"Thu nhập "+who,envelope:""});
   saveDB(); render(); alert("Đã cập nhật thu nhập "+who+": "+fmt(n));
 }
 function closeModal(){ $("modal").classList.add("hidden"); }
 function setType(t){ curType=t; $("btnThu").className = t==="Thu" ? "active-thu" : ""; $("btnChi").className = t==="Chi" ? "active-chi" : ""; fillSelects(); }
 function fillSelects(){
   const cats = DB.categories[curType]||[];
-  $("fCat").innerHTML = cats.map(c=>`<option>${c}</option>`).join("") || `<option>Khác</option>`;
-  $("fEnvelope").innerHTML = `<option value="">— Không chọn hũ —</option>` + DB.envelopes.map(e=>`<option>${e.name}</option>`).join("");
-  const fc=$("filterCat"); if(fc){ const cur=fc.value; fc.innerHTML=`<option value="">Tất cả danh mục</option>`+[...new Set(DB.transactions.filter(t=>canSeeTx(t)).map(t=>t.cat))].map(c=>`<option>${c}</option>`).join(""); fc.value=cur; }
-  if(isAdminUser()){ $("fPerson").innerHTML = `<option>${DB.names.husband}</option><option>${DB.names.wife}</option><option>Chung</option>`; }
-  else { const _u=getCurrentUser(); const _my = _u && _u.person==="husband" ? DB.names.husband : DB.names.wife; $("fPerson").innerHTML = `<option>${_my}</option><option>Chung</option>`; }
+  $("fCat").innerHTML = cats.map(c=>`<option value="${esc(c)}">${esc(c)}</option>`).join("") || `<option>Khác</option>`;
+  $("fEnvelope").innerHTML = `<option value="">— Không chọn hũ —</option>` + DB.envelopes.map(e=>`<option value="${esc(e.name)}">${esc(e.name)}</option>`).join("");
+  const fc=$("filterCat"); if(fc){ const cur=fc.value; fc.innerHTML=`<option value="">Tất cả danh mục</option>`+[...new Set(DB.transactions.filter(t=>canSeeTx(t)).map(t=>t.cat))].map(c=>`<option value="${esc(c)}">${esc(c)}</option>`).join(""); fc.value=cur; }
+  const fpn=$("filterPerson"); if(fpn){ const _cp=fpn.value; fpn.innerHTML=`<option value="">Tất cả người</option><option value="${esc(DB.names.husband)}">${esc(DB.names.husband)}</option><option value="${esc(DB.names.wife)}">${esc(DB.names.wife)}</option><option value="Chung">Chung</option>`; if([...fpn.options].some(o=>o.value===_cp)) fpn.value=_cp; }
+  if(isAdminUser()){ $("fPerson").innerHTML = `<option value="${esc(DB.names.husband)}">${esc(DB.names.husband)}</option><option value="${esc(DB.names.wife)}">${esc(DB.names.wife)}</option><option value="Chung">Chung</option>`; }
+  else { const _u=getCurrentUser(); const _my = _u && _u.person==="husband" ? DB.names.husband : DB.names.wife; $("fPerson").innerHTML = `<option value="${esc(_my)}">${esc(_my)}</option><option value="Chung">Chung</option>`; }
 }
 function saveTx(){
   const amount=parseInt($("fAmount").value)||0; if(!amount) return alert("Nhập số tiền!");
@@ -235,13 +259,20 @@ function editEnvelope(id){ const e=DB.envelopes.find(x=>x.id===id); if(!e) retur
 function delEnvelope(id){ if(!confirm("Xóa hũ này? Giao dịch cũ vẫn giữ nguyên.")) return; DB.envelopes=DB.envelopes.filter(e=>e.id!==id); saveDB(); render(); }
 function addCategory(type){ const name=prompt("Tên danh mục "+type+" mới:"); if(!name) return; if(!DB.categories[type]) DB.categories[type]=[]; DB.categories[type].push(name); saveDB(); render(); }
 function delCategory(type,name){ if(!confirm("Xóa danh mục "+name+"?")) return; DB.categories[type]=DB.categories[type].filter(c=>c!==name); saveDB(); render(); }
-function saveNames(){ DB.names.husband=$("nameHusband").value||"Chồng"; DB.names.wife=$("nameWife").value||"Vợ"; saveDB(); render(); alert("Đã lưu tên!"); }
+function saveNames(){
+  const oldH=DB.names.husband, oldW=DB.names.wife;
+  const newH=($("nameHusband").value||"").trim()||"Chồng", newW=($("nameWife").value||"").trim()||"Vợ";
+  if(newH===newW) return alert("Tên chồng và tên vợ không được trùng nhau!");
+  if(newH==="Chung"||newW==="Chung") return alert("Không đặt tên là \"Chung\" vì trùng với mục chi chung!");
+  DB.transactions.forEach(t=>{ if(t.person===oldH) t.person=newH; else if(t.person===oldW) t.person=newW; });
+  DB.names.husband=newH; DB.names.wife=newW; saveDB(); render(); alert("Đã lưu tên!");
+}
 function exportData(){ if(!isAdminUser()) return alert("Chỉ Admin mới xuất được dữ liệu!"); const blob=new Blob([JSON.stringify(DB,null,2)],{type:"application/json"}); const a=document.createElement("a"); a.href=URL.createObjectURL(blob); a.download="chi-tieu-backup.json"; a.click(); }
-function importData(ev){ if(!isAdminUser()){ ev.target.value=""; return alert("Chỉ Admin mới nhập được dữ liệu!"); } const f=ev.target.files[0]; if(!f) return; const r=new FileReader(); r.onload=()=>{ try{ const _x=JSON.parse(r.result); if(!_x||!_x.names||!_x.categories||!Array.isArray(_x.transactions)||!Array.isArray(_x.envelopes)) throw new Error("bad"); DB=_x; saveDB(); render(); alert("Đã nhập dữ liệu!"); }catch(e){ alert("File không đúng định dạng!"); } }; r.readAsText(f); ev.target.value=""; }
+function importData(ev){ if(!isAdminUser()){ ev.target.value=""; return alert("Chỉ Admin mới nhập được dữ liệu!"); } const f=ev.target.files[0]; if(!f) return; const r=new FileReader(); r.onload=()=>{ try{ const _x=JSON.parse(r.result); if(!_x||!_x.names||!_x.categories||!Array.isArray(_x.transactions)||!Array.isArray(_x.envelopes)) throw new Error("bad"); DB=_x; migrateGoalSavings(); saveDB(); render(); alert("Đã nhập dữ liệu!"); }catch(e){ alert("File không đúng định dạng!"); } }; r.readAsText(f); ev.target.value=""; }
 function resetData(){ if(!isAdminUser()) return alert("Chỉ Admin mới xóa được dữ liệu!"); if(!confirm("Xóa hết về mặc định? Nên bấm Xuất JSON để sao lưu trước!")) return; DB=JSON.parse(JSON.stringify(DEFAULT_DATA)); saveDB(); render(); }
 function txInMonth(m){ return DB.transactions.filter(t=>monthOf(t.date)===m); }
 function render(){
-  const m=currentMonth(); $("monthLabelTop").textContent=m; $("nameHusband").value=DB.names.husband; $("nameWife").value=DB.names.wife;
+  const m=currentMonth(); $("monthLabelTop").textContent=m; $("monthPicker2").value=m; $("nameHusband").value=DB.names.husband; $("nameWife").value=DB.names.wife;
   let txs=txInMonth(m);
   txs = txs.filter(t=>canSeeTx(t));
   const _who=$("whoLogin"); if(_who){ const u=getCurrentUser(); _who.textContent = u ? (u.role==="admin" ? "👑 Đang đăng nhập: Admin - Thấy tất cả" : "👤 Đang đăng nhập: "+u.name+" - Chỉ thấy của mình + Chung") : ""; }
@@ -251,6 +282,7 @@ function render(){
   const totalOut=txs.filter(t=>t.type==="Chi").reduce((s,t)=>s+t.amount,0);
   const bal=totalIn-totalOut;
   $("incHusband").textContent=fmt(incH); $("incWife").textContent=fmt(incW);
+  $("incHusbandLbl").textContent="THU NHẬP CỦA "+DB.names.husband.toUpperCase(); $("incWifeLbl").textContent="THU NHẬP CỦA "+DB.names.wife.toUpperCase();
   $("incHusbandCount").textContent=txs.filter(t=>t.type==="Thu"&&(t.person==="Chồng"||t.person===DB.names.husband)).length+" khoản thu";
   $("incWifeCount").textContent=txs.filter(t=>t.type==="Thu"&&(t.person==="Vợ"||t.person===DB.names.wife)).length+" khoản thu";
   $("totalIn").textContent=fmt(totalIn); $("totalOut").textContent=fmt(totalOut); $("balance").textContent=fmt(bal);
@@ -258,30 +290,32 @@ function render(){
   const bar=$("balanceBar"); const pct= totalIn? Math.max(4,Math.min(100,bal/totalIn*100)) : 50; bar.style.setProperty("--w",pct+"%"); bar.style.width=pct+"%";
   $("balanceNote").textContent = bal>=0 ? "Tiết kiệm tốt ✨" : "Đang vượt chi ⚠️";
   const top=[...txs.filter(t=>t.type==="Chi")].sort((a,b)=>b.amount-a.amount).slice(0,3);
-  $("top3").innerHTML = top.length? top.map(t=>`<div class="tx-item"><div class="tx-ic">${CAT_ICONS[t.cat]||"💰"}</div><div><b>${t.note||t.cat}</b><small>${t.date} • ${t.cat}</small></div><div class="tx-amt">${fmt(t.amount)}</div></div>`).join("") : `<p class="note">Chưa có khoản chi nào tháng này.</p>`;
+  $("top3").innerHTML = top.length? top.map(t=>`<div class="tx-item"><div class="tx-ic">${CAT_ICONS[t.cat]||"💰"}</div><div><b>${esc(t.note||t.cat)}</b><small>${t.date} • ${esc(t.cat)}</small></div><div class="tx-amt">${fmt(t.amount)}</div></div>`).join("") : `<p class="note">Chưa có khoản chi nào tháng này.</p>`;
   const envHTML = DB.envelopes.map(e=>{
     const spent=txs.filter(t=>t.type==="Chi"&&t.envelope===e.name).reduce((s,t)=>s+t.amount,0);
     const p=e.limit? Math.min(100,Math.round(spent/e.limit*100)):0;
-    return `<div class="env-card"><div style="display:flex;justify-content:space-between"><span style="font-size:22px">${e.icon||"🏦"}</span><span style="font-size:11px;background:#FFF0F6;padding:4px 8px;border-radius:999px;font-weight:800;color:#FF2D78">${p}%</span></div><b>${e.name}</b><small style="display:block">${fmt(spent)} / ${fmt(e.limit)}</small><div class="env-progress"><div style="--w:${p}%;width:${p}%"></div></div><div class="tx-actions"><button class="mini-btn" onclick="editEnvelope(${e.id})">Sửa</button><button class="mini-btn" onclick="delEnvelope(${e.id})">Xóa</button></div>${goalProgressHTML(e)}</div>`;
+    return `<div class="env-card"><div style="display:flex;justify-content:space-between"><span style="font-size:22px">${e.icon||"🏦"}</span><span style="font-size:11px;background:var(--pink-soft);padding:4px 8px;border-radius:999px;font-weight:800;color:var(--pink)">${p}%</span></div><b>${esc(e.name)}</b><small style="display:block">${fmt(spent)} / ${fmt(e.limit)}</small><div class="env-progress"><div style="--w:${p}%;width:${p}%"></div></div><div class="tx-actions"><button class="mini-btn" onclick="editEnvelope(${e.id})">Sửa</button><button class="mini-btn" onclick="delEnvelope(${e.id})">Xóa</button></div>${goalProgressHTML(e)}</div>`;
   }).join("");
   $("envelopeOverview").innerHTML=envHTML; $("envelopeList").innerHTML=envHTML || `<p class="note">Chưa có hũ nào.</p>`;
   const q=($("searchTx").value||"").toLowerCase(); const fc=$("filterCat").value; const fp=$("filterPerson").value; const ft=$("filterType").value;
-  let list=[...txs].sort((a,b)=>b.date.localeCompare(a.date));
+  let list=[...(($("allMonths")&&$("allMonths").checked)?DB.transactions.filter(canSeeTx):txs)].sort((a,b)=>b.date.localeCompare(a.date));
   if(q) list=list.filter(t=>(t.note+" "+t.cat).toLowerCase().includes(q));
   if(fc) list=list.filter(t=>t.cat===fc); if(fp) list=list.filter(t=>t.person===fp); if(ft) list=list.filter(t=>t.type===ft);
-  $("txList").innerHTML = list.length? list.map(t=>`<div class="tx-item"><div class="tx-ic">${CAT_ICONS[t.cat]||(t.type==="Thu"?"💰":"💸")}</div><div><b>${t.note||t.cat}</b><small>${t.date} • ${t.person} • ${t.cat}${t.envelope?" • "+t.envelope:""}</small></div><div class="tx-amt ${t.type==="Thu"?"green":"red"}">${t.type==="Thu"?"+":"-"}${fmt(t.amount)}<small>${t.type}</small></div><div class="tx-actions"><button class="mini-btn" onclick="editTx(${t.id})">Sửa</button><button class="mini-btn" onclick="delTx(${t.id})">Xóa</button></div></div>`).join("") : `<p class="note">Chưa có giao dịch nào.</p>`;
-  $("catIn").innerHTML=(DB.categories.Thu||[]).map(c=>`<div class="cat-row"><span>💰 ${c}</span><button class="mini-btn" onclick="delCategory('Thu','${c}')">Xóa</button></div>`).join("");
-  $("catOut").innerHTML=(DB.categories.Chi||[]).map(c=>`<div class="cat-row"><span>${CAT_ICONS[c]||"💸"} ${c}</span><button class="mini-btn" onclick="delCategory('Chi','${c}')">Xóa</button></div>`).join("");
+  $("txList").innerHTML = list.length? list.map(t=>`<div class="tx-item"><div class="tx-ic">${CAT_ICONS[t.cat]||(t.type==="Thu"?"💰":"💸")}</div><div><b>${esc(t.note||t.cat)}</b><small>${t.date} • ${esc(t.person)} • ${esc(t.cat)}${t.envelope?" • "+esc(t.envelope):""}</small></div><div class="tx-amt ${t.type==="Thu"?"green":"red"}">${t.type==="Thu"?"+":"-"}${fmt(t.amount)}<small>${t.type}</small></div><div class="tx-actions"><button class="mini-btn" onclick="editTx(${t.id})">Sửa</button><button class="mini-btn" onclick="delTx(${t.id})">Xóa</button></div></div>`).join("") : `<p class="note">Chưa có giao dịch nào.</p>`;
+  $("catIn").innerHTML=(DB.categories.Thu||[]).map(c=>`<div class="cat-row"><span>💰 ${esc(c)}</span><button class="mini-btn" onclick="delCategory('Thu',${esc(JSON.stringify(c))})">Xóa</button></div>`).join("");
+  $("catOut").innerHTML=(DB.categories.Chi||[]).map(c=>`<div class="cat-row"><span>${CAT_ICONS[c]||"💸"} ${esc(c)}</span><button class="mini-btn" onclick="delCategory('Chi',${esc(JSON.stringify(c))})">Xóa</button></div>`).join("");
   const months=[]; const now=new Date(); for(let i=11;i>=0;i--){ const d=new Date(now.getFullYear(),now.getMonth()-i,1); months.push(monthStr(d)); }
   const stats=months.map(mm=>{ const tt=DB.transactions.filter(t=>canSeeTx(t)&&monthOf(t.date)===mm); return {m:mm,inn:tt.filter(t=>t.type==="Thu").reduce((s,t)=>s+t.amount,0), out:tt.filter(t=>t.type==="Chi").reduce((s,t)=>s+t.amount,0)}; });
   const maxV=Math.max(1,...stats.map(s=>Math.max(s.inn,s.out)));
   $("chartMonthFallback").innerHTML = stats.map((s,idx)=>`<div class="bar-wrap"><div style="display:flex;gap:2px;align-items:flex-end;justify-content:center;height:110px"><div class="bar bar-in" style="--h:${Math.max(4,s.inn/maxV*100)}%;height:${Math.max(4,s.inn/maxV*100)}%;width:10px;animation-delay:${idx*0.05}s"></div><div class="bar bar-out" style="--h:${Math.max(4,s.out/maxV*100)}%;height:${Math.max(4,s.out/maxV*100)}%;width:10px;animation-delay:${idx*0.07}s"></div></div><small>${s.m.slice(5)}</small></div>`).join("");
   const catMap={}; txs.filter(t=>t.type==="Chi").forEach(t=>catMap[t.cat]=(catMap[t.cat]||0)+t.amount);
-  $("catLegend").innerHTML = Object.entries(catMap).map(([k,v])=>`<span>${CAT_ICONS[k]||"•"} ${k}: <b>${fmt(v)}</b></span>`).join("") || `<span>Chưa có chi tiêu</span>`;
+  const catEntries=Object.entries(catMap).sort((a,b)=>b[1]-a[1]); const catTotal=catEntries.reduce((s,e)=>s+e[1],0); let catAcc=0;
+  const catStops=catEntries.map((e,i)=>{ const a=catAcc/catTotal*100; catAcc+=e[1]; return `var(--chart${i%8+1}) ${a}% ${catAcc/catTotal*100}%`; }).join(",");
+  $("catLegend").innerHTML = catTotal ? `<div class="donut-wrap"><div class="donut" style="background:conic-gradient(${catStops})"><div class="donut-hole"><small>Tổng chi</small><b>${fmt(catTotal)}</b></div></div></div>`+catEntries.map((e,i)=>`<span><i class="dot-c" style="background:var(--chart${i%8+1})"></i>${CAT_ICONS[e[0]]||"•"} ${esc(e[0])}: <b>${fmt(e[1])}</b> (${Math.round(e[1]/catTotal*100)}%)</span>`).join("") : `<span>Chưa có chi tiêu</span>`;
   const allMonths={}; DB.transactions.filter(t=>canSeeTx(t)).forEach(t=>{ const mm=monthOf(t.date); if(!allMonths[mm]) allMonths[mm]={inn:0,out:0}; if(t.type==="Thu") allMonths[mm].inn+=t.amount; else allMonths[mm].out+=t.amount; });
   const arr=Object.entries(allMonths).map(([m,v])=>({m,...v,save:v.inn-v.out}));
   if(arr.length){ $("bestIn").textContent = [...arr].sort((a,b)=>b.inn-a.inn)[0].m+" • "+fmt(Math.max(...arr.map(a=>a.inn))); $("bestOut").textContent=[...arr].sort((a,b)=>b.out-a.out)[0].m+" • "+fmt(Math.max(...arr.map(a=>a.out))); $("bestSave").textContent=[...arr].sort((a,b)=>b.save-a.save)[0].m+" • "+fmt(Math.max(...arr.map(a=>a.save))); }
-  $("monthTable").innerHTML=`<table><tr><th>Tháng</th><th>Thu</th><th>Chi</th><th>Còn lại</th></tr>${Object.entries(allMonths).sort().reverse().map(([m,v])=>`<tr><td>${m}</td><td>${fmt(v.inn)}</td><td style="color:#FF1744">${fmt(v.out)}</td><td style="font-weight:800">${fmt(v.inn-v.out)}</td></tr>`).join("")}</table>`;
+  $("monthTable").innerHTML=`<table><tr><th>Tháng</th><th>Thu</th><th>Chi</th><th>Còn lại</th></tr>${Object.entries(allMonths).sort().reverse().map(([m,v])=>`<tr><td>${esc(m)}</td><td>${fmt(v.inn)}</td><td style="color:var(--red)">${fmt(v.out)}</td><td style="font-weight:800">${fmt(v.inn-v.out)}</td></tr>`).join("")}</table>`;
   fillSelects();
   renderIssuedPass();
 }

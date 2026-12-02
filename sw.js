@@ -1,6 +1,6 @@
 // Service worker v3: MANG TRUOC (luon lay ban moi nhat khi co mang), mat mang moi dung ban luu.
 // Truoc day "uu tien cache" nen sua code xong phai mo app 2 lan moi thay ban moi.
-const CACHE_NAME = 'chi-tieu-v4-20261202181106';
+const CACHE_NAME = 'chi-tieu-v4-20261203063131';
 const ASSETS = [
   './',
   './index.html',

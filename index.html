@@ -33,7 +33,7 @@
 </div>
 <div class="app-shell">
   <header class="topbar anim">
-    <div class="brand"><div class="logo">M</div><div><div class="brand-name">Chi Tiêu <span class="vip">MoMo VIP</span></div><div class="brand-sub">Quản lý thông minh • Tháng <span id="monthLabelTop"></span></div><div id="whoLogin" class="brand-sub" style="color:#FFF3B0;font-weight:800"></div></div></div>
+    <div class="brand"><div class="logo">M</div><div><div class="brand-name">Chi Tiêu <span class="vip">MoMo VIP</span></div><div class="brand-sub">Quản lý thông minh • Tháng <span id="monthLabelTop"></span></div><div id="whoLogin" class="brand-sub" style="color:var(--gold-soft);font-weight:800"></div></div></div>
     <div class="top-actions"><button class="icon-btn ripple" onclick="showTab('stats',document.querySelector('[data-tab=stats]'))">🔔<i class="dot"></i></button><div class="avatar">S</div></div>
   </header>
 
@@ -59,8 +59,8 @@
   </section>
 
   <div class="income-grid">
-    <button class="income-card inc-pink anim ripple" onclick="openIncomeModal('Chồng')"><div class="inc-icon">👨‍💼</div><div><small>THU NHẬP CỦA CHỒNG</small><b id="incHusband">0 ₫</b><span id="incHusbandCount"></span></div><span class="inc-arrow">›</span></button>
-    <button class="income-card inc-violet anim ripple" onclick="openIncomeModal('Vợ')"><div class="inc-icon">👩‍💼</div><div><small>THU NHẬP CỦA VỢ</small><b id="incWife">0 ₫</b><span id="incWifeCount"></span></div><span class="inc-arrow">›</span></button>
+    <button class="income-card inc-pink anim ripple" onclick="openIncomeModal('Chồng')"><div class="inc-icon">👨‍💼</div><div><small id="incHusbandLbl">THU NHẬP CỦA CHỒNG</small><b id="incHusband">0 ₫</b><span id="incHusbandCount"></span></div><span class="inc-arrow">›</span></button>
+    <button class="income-card inc-violet anim ripple" onclick="openIncomeModal('Vợ')"><div class="inc-icon">👩‍💼</div><div><small id="incWifeLbl">THU NHẬP CỦA VỢ</small><b id="incWife">0 ₫</b><span id="incWifeCount"></span></div><span class="inc-arrow">›</span></button>
   </div>
 
   <h2 class="sec-title anim">Thao tác nhanh</h2>
@@ -83,13 +83,13 @@
       <div class="card anim"><div class="card-head"><h3>🏦 Hũ tiền tháng này</h3><button class="link-btn" onclick="showTab('envelopes',document.querySelector('[data-tab=envelopes]'))">Tất cả ›</button></div><div id="envelopeOverview" class="env-grid"></div></div>
     </div>
     <div id="tab-trans" class="tab-page hidden">
-      <div class="card filters"><input id="searchTx" placeholder="🔍 Tìm ghi chú, danh mục..." oninput="render()"><div class="filter-row"><select id="filterCat" onchange="render()"><option value="">Tất cả danh mục</option></select><select id="filterPerson" onchange="render()"><option value="">Tất cả người</option><option value="Chồng">Chồng</option><option value="Vợ">Vợ</option><option value="Chung">Chung</option></select><select id="filterType" onchange="render()"><option value="">Thu + Chi</option><option value="Thu">Chỉ Thu</option><option value="Chi">Chỉ Chi</option></select></div></div>
+      <div class="card filters"><div class="month-row"><input type="month" id="monthPicker2" class="month-pill"><label class="check-all"><input type="checkbox" id="allMonths"> Tất cả các tháng</label></div><input id="searchTx" placeholder="🔍 Tìm ghi chú, danh mục..." oninput="render()"><div class="filter-row"><select id="filterCat" onchange="render()"><option value="">Tất cả danh mục</option></select><select id="filterPerson" onchange="render()"><option value="">Tất cả người</option><option value="Chồng">Chồng</option><option value="Vợ">Vợ</option><option value="Chung">Chung</option></select><select id="filterType" onchange="render()"><option value="">Thu + Chi</option><option value="Thu">Chỉ Thu</option><option value="Chi">Chỉ Chi</option></select></div></div>
       <div class="card"><div id="txList"></div></div>
     </div>
     <div id="tab-envelopes" class="tab-page hidden">
       <div class="flex-between"><h3 class="h3">Các hũ tiền</h3><button class="btn ripple" onclick="addEnvelope()">+ Thêm hũ mới</button></div>
       <div id="envelopeList" class="env-grid"></div>
-      <p class="note">🎯 Mỗi hũ có thể đặt 1 Mục tiêu (VD: Mua điện thoại, Mua xe). Bấm <b>🎯 Đặt mục tiêu</b> trong thẻ hũ, nhập số tiền cần đạt + ngày muốn đạt, rồi bấm <b>+ Nạp tiền</b> mỗi khi để dành được thêm.</p><p class="note">* Sửa / Xóa hũ không làm mất giao dịch cũ. Giao dịch cũ vẫn giữ nguyên lịch sử.</p>
+      <p class="note">🎯 Mỗi hũ có thể đặt 1 Mục tiêu (VD: Mua điện thoại, Mua xe). Bấm <b>🎯 Đặt mục tiêu</b> trong thẻ hũ, nhập số tiền cần đạt + ngày muốn đạt, rồi bấm <b>+ Nạp tiền</b> mỗi khi để dành được thêm. Tiền để dành <b>không tính vào chi tiêu</b> và không trừ hạn mức hũ; bấm <b>Rút lại</b> nếu nạp nhầm.</p><p class="note">* Sửa / Xóa hũ không làm mất giao dịch cũ. Giao dịch cũ vẫn giữ nguyên lịch sử.</p>
     </div>
     <div id="tab-cats" class="tab-page hidden">
       <div class="cat-grid"><div class="card"><div class="flex-between"><h3>Danh mục THU</h3><button class="btn btn-sm ripple" onclick="addCategory('Thu')">+ Thêm</button></div><div id="catIn" class="cat-list"></div></div>
