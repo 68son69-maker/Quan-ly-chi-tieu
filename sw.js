@@ -1,4 +1,6 @@
-const CACHE_NAME = 'chi-tieu-v2';
+// Service worker v3: MANG TRUOC (luon lay ban moi nhat khi co mang), mat mang moi dung ban luu.
+// Truoc day "uu tien cache" nen sua code xong phai mo app 2 lan moi thay ban moi.
+const CACHE_NAME = 'chi-tieu-v4-20261202181106';
 const ASSETS = [
   './',
   './index.html',
@@ -6,18 +8,24 @@ const ASSETS = [
   './css/style.css',
   './js/data.js',
   './js/app.js',
+  './js/features.js',
   './icon-192.png',
   './icon-512.png'
 ];
 
-// Cài đặt: lưu file vào cache
+// Cai dat: luu file vao cache. Bo qua HTTP cache de khong luu nham ban cu,
+// va 1 file loi (vi du sai chu hoa/thuong) KHONG lam hong ca lan cai dat.
 self.addEventListener('install', (e) => {
   e.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(ASSETS)).then(() => self.skipWaiting())
+    caches.open(CACHE_NAME)
+      .then((cache) => Promise.all(
+        ASSETS.map((url) => cache.add(new Request(url, { cache: 'reload' })).catch(() => {}))
+      ))
+      .then(() => self.skipWaiting())
   );
 });
 
-// Kích hoạt: xóa cache cũ
+// Kich hoat: xoa cache cu
 self.addEventListener('activate', (e) => {
   e.waitUntil(
     caches.keys().then((keys) =>
@@ -26,19 +34,25 @@ self.addEventListener('activate', (e) => {
   );
 });
 
-// Lấy dữ liệu: ưu tiên cache, không có thì lấy mạng
+// Lay du lieu: thu mang truoc (kiem tra ban moi), loi mang thi dung cache
 self.addEventListener('fetch', (e) => {
-  if (e.request.method !== 'GET') return;
+  const req = e.request;
+  if (req.method !== 'GET') return;
+  const url = new URL(req.url);
+  if (url.origin !== self.location.origin) return;
   e.respondWith(
-    caches.match(e.request).then((cached) => {
-      const fetchPromise = fetch(e.request).then((networkRes) => {
-        if (networkRes && networkRes.status === 200 && e.request.url.startsWith(self.location.origin)) {
-          const clone = networkRes.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put(e.request, clone));
+    fetch(req, { cache: 'no-cache' })
+      .then((res) => {
+        if (res && res.status === 200) {
+          const copy = res.clone();
+          caches.open(CACHE_NAME).then((cache) => cache.put(req, copy));
         }
-        return networkRes;
-      }).catch(() => cached);
-      return cached || fetchPromise;
-    })
+        return res;
+      })
+      .catch(() =>
+        caches.match(req, { ignoreSearch: true }).then((hit) =>
+          hit || (req.mode === 'navigate' ? caches.match('./index.html') : undefined)
+        )
+      )
   );
 });

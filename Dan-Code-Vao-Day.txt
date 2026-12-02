@@ -1,0 +1,42 @@
+=====================================================================
+  DAN-CODE-VAO-DAY.txt  -  Dan code sua app vao day, roi chay lenh
+=====================================================================
+  SUA GI -> SUA FILE NAO (moi viec chi dung 1 cho):
+    Mau sac, font, hieu ung ............ css/Style.css
+    So tien / hu / danh muc mac dinh ... js/Data.js
+    Sua loi, sua cach tinh, nut co san . js/App.js
+    THEM CHUC NANG MOI ................. js/features.js  (1 khoi addFeature, tu co giao dien + logic)
+    Chu / bo cuc khung trang (hiem) .... Index.html
+
+  CACH DUNG (3 buoc):
+   1) Dan noi dung vao DUOI file nay (theo 1 trong 3 mau ben duoi)
+   2) Luu file (Ctrl+S)
+   3) Mo Terminal trong VS Code, go:
+        .\sua                          ap dung vao file (xem thu bang Live Server)
+        .\sua -DryRun                  chi kiem tra, chua ghi gi
+        .\sua -Push -Msg "noi dung"    sua xong tu dong commit + push len GitHub
+
+  3 MAU (dong bat dau bang #### phai nam sat le trai, dong mau ben duoi
+  thut vao nen khong bi tinh la lenh):
+
+   MAU 1 - Thay ca file:
+       #### FILE: js/App.js
+       (toan bo noi dung file moi)
+
+   MAU 2 - Sua mot doan nho (doan cu phai khop CHINH XAC, chi xuat hien 1 lan):
+       #### EDIT: js/App.js
+       <<<<
+       chu cu can tim
+       ====
+       chu moi thay vao
+       >>>>
+     (1 muc EDIT co the chua nhieu cap <<<< ==== >>>> lien tiep)
+
+   MAU 3 - Them vao cuoi file:
+       #### APPEND: js/features.js
+       (noi dung them vao cuoi)
+
+  Moi lan chay: file nay duoc dua ve trang. Khong tao ban sao luu.
+  EDIT/APPEND chi sua khi doan cu khop CHINH XAC; co loi o BAT KY doan nao
+  -> KHONG file nao bi sua. Sua nham thi go:  git restore .
+=====================================================================

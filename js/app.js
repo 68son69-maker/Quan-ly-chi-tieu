@@ -3,7 +3,12 @@ let curType="Chi", curTab="overview", editId=null;
 const $=id=>document.getElementById(id);
 const fmt=n=>new Intl.NumberFormat("vi-VN").format(n||0)+" ₫";
 const monthOf=d=>(d||"").slice(0,7);
-function currentMonth(){ return $("monthPicker").value || new Date().toISOString().slice(0,7); }
+const pad2=n=>String(n).padStart(2,"0");
+const monthStr=d=>d.getFullYear()+"-"+pad2(d.getMonth()+1);
+const todayStr=()=>{ const d=new Date(); return monthStr(d)+"-"+pad2(d.getDate()); };
+const toNum=s=>parseInt(String(s==null?"":s).replace(/\D/g,""))||0;
+function setSel(el,val){ if(val==null) return; if(![...el.options].some(o=>o.value===val)) el.add(new Option(val,val)); el.value=val; }
+function currentMonth(){ return $("monthPicker").value || monthStr(new Date()); }
 function updateOverviewVisibility(){
   // Hero + Thu nhập + Thao tác nhanh + Banner CHỈ hiện ở Trang chủ
   const show = curTab==="overview";
@@ -19,7 +24,7 @@ function setEnvelopeGoal(id){
   const e=DB.envelopes.find(x=>x.id===id); if(!e) return;
   const name=prompt("Mục tiêu của hũ '"+e.name+"' là gì?\nVD: Mua điện thoại, Mua xe, Du lịch...", e.goalName||("Mua "+e.name));
   if(name===null) return;
-  const amount=parseInt(prompt("Cần bao nhiêu tiền để đạt mục tiêu? (VND, chỉ nhập số)\nVD: 15000000", e.goalAmount||"")||"0")||0;
+  const amount=toNum(prompt("Cần bao nhiêu tiền để đạt mục tiêu? (VND, chỉ nhập số)\nVD: 15000000", e.goalAmount||"")||"0")||0;
   if(!amount) return alert("Nhập số tiền mục tiêu!");
   const date=prompt("Muốn đạt vào ngày nào? (để trống nếu chưa biết)\nĐịnh dạng: 2026-12-31", e.goalDate||"")||"";
   e.goalName=name; e.goalAmount=amount; if(!e.goalSaved) e.goalSaved=0; e.goalDate=date;
@@ -28,11 +33,11 @@ function setEnvelopeGoal(id){
 function addToGoal(id){
   const e=DB.envelopes.find(x=>x.id===id); if(!e) return;
   if(!e.goalAmount) return setEnvelopeGoal(id);
-  const n=parseInt(prompt("Nạp thêm bao nhiêu vào mục tiêu '"+(e.goalName||e.name)+"'? (VND)\nĐã có: "+fmt(e.goalSaved||0)+" / "+fmt(e.goalAmount))||"0")||0;
+  const n=toNum(prompt("Nạp thêm bao nhiêu vào mục tiêu '"+(e.goalName||e.name)+"'? (VND)\nĐã có: "+fmt(e.goalSaved||0)+" / "+fmt(e.goalAmount))||"0")||0;
   if(!n) return;
   e.goalSaved=(e.goalSaved||0)+n;
   // Tự ghi 1 giao dịch Chi vào hũ để tiền không bị lệch: để dành = chi vào hũ
-  DB.transactions.push({id:Date.now(),type:"Chi",person:isAdminUser()?"Chung":(getCurrentUser()?.person==="husband"?DB.names.husband:DB.names.wife),cat:"Để dành mục tiêu",amount:n,date:new Date().toISOString().slice(0,10),note:"Nạp vào mục tiêu: "+(e.goalName||e.name),envelope:e.name});
+  DB.transactions.push({id:Date.now(),type:"Chi",person:isAdminUser()?"Chung":(getCurrentUser()?.person==="husband"?DB.names.husband:DB.names.wife),cat:"Để dành mục tiêu",amount:n,date:todayStr(),note:"Nạp vào mục tiêu: "+(e.goalName||e.name),envelope:e.name});
   saveDB(); render();
   if(e.goalSaved>=e.goalAmount) alert("🎉 CHÚC MỪNG! Đã đạt mục tiêu '"+(e.goalName||e.name)+"' - "+fmt(e.goalSaved)+"!");
   else alert("Đã nạp "+fmt(n)+" vào mục tiêu. Còn thiếu "+fmt(e.goalAmount-e.goalSaved)+" nữa là đạt!");
@@ -78,6 +83,7 @@ function doLogin(){
   const issued = getIssuedPass().find(x=>x.hash===hashPass(v));
   const okIssued = !!issued;
   if(okMain || okIssued){
+    if($("rememberLogin") && $("rememberLogin").checked) localStorage.setItem("chiTieuRemember","1"); else { localStorage.removeItem("chiTieuRemember"); localStorage.removeItem("chiTieuCurrentUser"); }
     if(okMain) setCurrentUser({name:"Admin", role:"admin", person:"all"});
     else setCurrentUser({name:issued.name, role:issued.role||"user", person:issued.person||"wife"});
     if($("rememberLogin") && $("rememberLogin").checked) localStorage.setItem("chiTieuRemember","1");
@@ -163,7 +169,7 @@ function renderIssuedPass(){
 }
 
 function init(){
-  const now=new Date().toISOString().slice(0,7);
+  const now=monthStr(new Date());
   if(!$("monthPicker").value) $("monthPicker").value=now;
   $("monthPicker").onchange=render;
   // Hiệu ứng macOS: stagger cho các thẻ khi mở app
@@ -191,16 +197,17 @@ function showTab(tab,btn){
 function openModal(type){
   editId=null; if(type) setType(type); else setType("Chi");
   $("modalTitle").textContent="Thêm giao dịch";
-  $("fDate").value=new Date().toISOString().slice(0,10);
+  $("fDate").value=todayStr();
   $("fAmount").value=""; $("fNote").value="";
   fillSelects(); $("modal").classList.remove("hidden"); setTimeout(()=>$("fAmount").focus(),350);
 }
 function openIncomeModal(who){
+  if(!isAdminUser()){ const _u=getCurrentUser(); const _mine=(_u&&_u.person==="husband")?"Chồng":"Vợ"; if(who!==_mine) return alert("Bạn chỉ được sửa thu nhập của chính mình!"); }
   const amount=prompt("Nhập thu nhập mới của "+who+" (VND, chỉ nhập số):");
   if(amount===null) return; const n=parseInt(String(amount).replace(/\D/g,""))||0;
   const d=currentMonth(); const cat = who==="Chồng" ? "Lương chồng" : "Lương vợ";
   DB.transactions = DB.transactions.filter(t=>!(t.type==="Thu"&&t.person===who&&monthOf(t.date)===d&&t.cat===cat));
-  DB.transactions.push({id:Date.now(),type:"Thu",person:who,cat:cat,amount:n,date:d+"-05",note:"Thu nhập "+who,envelope:""});
+  if(n) DB.transactions.push({id:Date.now(),type:"Thu",person:who,cat:cat,amount:n,date:d+"-05",note:"Thu nhập "+who,envelope:""});
   saveDB(); render(); alert("Đã cập nhật thu nhập "+who+": "+fmt(n));
 }
 function closeModal(){ $("modal").classList.add("hidden"); }
@@ -216,22 +223,22 @@ function fillSelects(){
 function saveTx(){
   const amount=parseInt($("fAmount").value)||0; if(!amount) return alert("Nhập số tiền!");
   let _person=$("fPerson").value;
-  if(!isAdminUser()){ const _u=getCurrentUser(); _person = _u && _u.person==="husband" ? DB.names.husband : _u && _u.person==="wife" ? DB.names.wife : _person; }
-  const tx={id:editId||Date.now(),type:curType,person:_person,cat:$("fCat").value,amount:amount,date:$("fDate").value||new Date().toISOString().slice(0,10),note:$("fNote").value||"",envelope:$("fEnvelope").value||""};
+  if(!isAdminUser()){ const _u=getCurrentUser(); _person = _person==="Chung" ? "Chung" : (_u && _u.person==="husband" ? DB.names.husband : _u && _u.person==="wife" ? DB.names.wife : _person); }
+  const tx={id:editId||Date.now(),type:curType,person:_person,cat:$("fCat").value,amount:amount,date:$("fDate").value||todayStr(),note:$("fNote").value||"",envelope:$("fEnvelope").value||""};
   if(editId){ const i=DB.transactions.findIndex(t=>t.id===editId); if(i>=0) DB.transactions[i]=tx; } else DB.transactions.push(tx);
   saveDB(); closeModal(); render();
 }
-function editTx(id){ const t=DB.transactions.find(x=>x.id===id); if(!t) return; editId=id; setType(t.type); $("modalTitle").textContent="Sửa giao dịch"; $("fPerson").value=t.person; fillSelects(); $("fCat").value=t.cat; $("fEnvelope").value=t.envelope||""; $("fAmount").value=t.amount; $("fDate").value=t.date; $("fNote").value=t.note; $("modal").classList.remove("hidden"); }
+function editTx(id){ const t=DB.transactions.find(x=>x.id===id); if(!t) return; editId=id; setType(t.type); $("modalTitle").textContent="Sửa giao dịch"; fillSelects(); setSel($("fPerson"),t.person); setSel($("fCat"),t.cat); if(t.envelope) setSel($("fEnvelope"),t.envelope); else $("fEnvelope").value=""; $("fAmount").value=t.amount; $("fDate").value=t.date; $("fNote").value=t.note; $("modal").classList.remove("hidden"); }
 function delTx(id){ if(!confirm("Xóa giao dịch này?")) return; DB.transactions=DB.transactions.filter(t=>t.id!==id); saveDB(); render(); }
-function addEnvelope(){ const name=prompt("Tên hũ mới:"); if(!name) return; const limit=parseInt(prompt("Hạn mức hũ (VND):")||"0")||0; DB.envelopes.push({id:Date.now(),name:name,icon:"🏦",limit:limit}); saveDB(); render(); }
-function editEnvelope(id){ const e=DB.envelopes.find(x=>x.id===id); if(!e) return; const name=prompt("Tên hũ:",e.name); if(name===null) return; const limit=parseInt(prompt("Hạn mức (VND):",e.limit)||"0")||0; e.name=name; e.limit=limit; saveDB(); render(); }
+function addEnvelope(){ const name=prompt("Tên hũ mới:"); if(!name) return; const limit=toNum(prompt("Hạn mức hũ (VND):")); DB.envelopes.push({id:Date.now(),name:name,icon:"🏦",limit:limit}); saveDB(); render(); }
+function editEnvelope(id){ const e=DB.envelopes.find(x=>x.id===id); if(!e) return; const name=prompt("Tên hũ:",e.name); if(name===null) return; const _lim=prompt("Hạn mức (VND):",e.limit); const limit=_lim===null ? e.limit : toNum(_lim); const newName=(name||"").trim()||e.name; if(newName!==e.name){ DB.transactions.forEach(t=>{ if(t.envelope===e.name) t.envelope=newName; }); } e.name=newName; e.limit=limit; saveDB(); render(); }
 function delEnvelope(id){ if(!confirm("Xóa hũ này? Giao dịch cũ vẫn giữ nguyên.")) return; DB.envelopes=DB.envelopes.filter(e=>e.id!==id); saveDB(); render(); }
 function addCategory(type){ const name=prompt("Tên danh mục "+type+" mới:"); if(!name) return; if(!DB.categories[type]) DB.categories[type]=[]; DB.categories[type].push(name); saveDB(); render(); }
 function delCategory(type,name){ if(!confirm("Xóa danh mục "+name+"?")) return; DB.categories[type]=DB.categories[type].filter(c=>c!==name); saveDB(); render(); }
 function saveNames(){ DB.names.husband=$("nameHusband").value||"Chồng"; DB.names.wife=$("nameWife").value||"Vợ"; saveDB(); render(); alert("Đã lưu tên!"); }
-function exportData(){ const blob=new Blob([JSON.stringify(DB,null,2)],{type:"application/json"}); const a=document.createElement("a"); a.href=URL.createObjectURL(blob); a.download="chi-tieu-backup.json"; a.click(); }
-function importData(ev){ const f=ev.target.files[0]; if(!f) return; const r=new FileReader(); r.onload=()=>{ try{ DB=JSON.parse(r.result); saveDB(); render(); alert("Đã nhập dữ liệu!"); }catch(e){ alert("File không đúng định dạng!"); } }; r.readAsText(f); }
-function resetData(){ if(!confirm("Xóa hết về mặc định?")) return; DB=JSON.parse(JSON.stringify(DEFAULT_DATA)); saveDB(); render(); }
+function exportData(){ if(!isAdminUser()) return alert("Chỉ Admin mới xuất được dữ liệu!"); const blob=new Blob([JSON.stringify(DB,null,2)],{type:"application/json"}); const a=document.createElement("a"); a.href=URL.createObjectURL(blob); a.download="chi-tieu-backup.json"; a.click(); }
+function importData(ev){ if(!isAdminUser()){ ev.target.value=""; return alert("Chỉ Admin mới nhập được dữ liệu!"); } const f=ev.target.files[0]; if(!f) return; const r=new FileReader(); r.onload=()=>{ try{ const _x=JSON.parse(r.result); if(!_x||!_x.names||!_x.categories||!Array.isArray(_x.transactions)||!Array.isArray(_x.envelopes)) throw new Error("bad"); DB=_x; saveDB(); render(); alert("Đã nhập dữ liệu!"); }catch(e){ alert("File không đúng định dạng!"); } }; r.readAsText(f); ev.target.value=""; }
+function resetData(){ if(!isAdminUser()) return alert("Chỉ Admin mới xóa được dữ liệu!"); if(!confirm("Xóa hết về mặc định? Nên bấm Xuất JSON để sao lưu trước!")) return; DB=JSON.parse(JSON.stringify(DEFAULT_DATA)); saveDB(); render(); }
 function txInMonth(m){ return DB.transactions.filter(t=>monthOf(t.date)===m); }
 function render(){
   const m=currentMonth(); $("monthLabelTop").textContent=m; $("nameHusband").value=DB.names.husband; $("nameWife").value=DB.names.wife;
@@ -265,8 +272,8 @@ function render(){
   $("txList").innerHTML = list.length? list.map(t=>`<div class="tx-item"><div class="tx-ic">${CAT_ICONS[t.cat]||(t.type==="Thu"?"💰":"💸")}</div><div><b>${t.note||t.cat}</b><small>${t.date} • ${t.person} • ${t.cat}${t.envelope?" • "+t.envelope:""}</small></div><div class="tx-amt ${t.type==="Thu"?"green":"red"}">${t.type==="Thu"?"+":"-"}${fmt(t.amount)}<small>${t.type}</small></div><div class="tx-actions"><button class="mini-btn" onclick="editTx(${t.id})">Sửa</button><button class="mini-btn" onclick="delTx(${t.id})">Xóa</button></div></div>`).join("") : `<p class="note">Chưa có giao dịch nào.</p>`;
   $("catIn").innerHTML=(DB.categories.Thu||[]).map(c=>`<div class="cat-row"><span>💰 ${c}</span><button class="mini-btn" onclick="delCategory('Thu','${c}')">Xóa</button></div>`).join("");
   $("catOut").innerHTML=(DB.categories.Chi||[]).map(c=>`<div class="cat-row"><span>${CAT_ICONS[c]||"💸"} ${c}</span><button class="mini-btn" onclick="delCategory('Chi','${c}')">Xóa</button></div>`).join("");
-  const months=[]; const now=new Date(); for(let i=11;i>=0;i--){ const d=new Date(now.getFullYear(),now.getMonth()-i,1); months.push(d.toISOString().slice(0,7)); }
-  const stats=months.map(mm=>{ const tt=DB.transactions.filter(t=>monthOf(t.date)===mm); return {m:mm,inn:tt.filter(t=>t.type==="Thu").reduce((s,t)=>s+t.amount,0), out:tt.filter(t=>t.type==="Chi").reduce((s,t)=>s+t.amount,0)}; });
+  const months=[]; const now=new Date(); for(let i=11;i>=0;i--){ const d=new Date(now.getFullYear(),now.getMonth()-i,1); months.push(monthStr(d)); }
+  const stats=months.map(mm=>{ const tt=DB.transactions.filter(t=>canSeeTx(t)&&monthOf(t.date)===mm); return {m:mm,inn:tt.filter(t=>t.type==="Thu").reduce((s,t)=>s+t.amount,0), out:tt.filter(t=>t.type==="Chi").reduce((s,t)=>s+t.amount,0)}; });
   const maxV=Math.max(1,...stats.map(s=>Math.max(s.inn,s.out)));
   $("chartMonthFallback").innerHTML = stats.map((s,idx)=>`<div class="bar-wrap"><div style="display:flex;gap:2px;align-items:flex-end;justify-content:center;height:110px"><div class="bar bar-in" style="--h:${Math.max(4,s.inn/maxV*100)}%;height:${Math.max(4,s.inn/maxV*100)}%;width:10px;animation-delay:${idx*0.05}s"></div><div class="bar bar-out" style="--h:${Math.max(4,s.out/maxV*100)}%;height:${Math.max(4,s.out/maxV*100)}%;width:10px;animation-delay:${idx*0.07}s"></div></div><small>${s.m.slice(5)}</small></div>`).join("");
   const catMap={}; txs.filter(t=>t.type==="Chi").forEach(t=>catMap[t.cat]=(catMap[t.cat]||0)+t.amount);

@@ -52,3 +52,24 @@ button{cursor:pointer;-webkit-tap-highlight-color:transparent}
 .nav-fab{width:58px;height:58px;border-radius:50%;border:3px solid #fff;background:linear-gradient(135deg,#FF2D78,#A100F2);color:#fff;font-size:32px;margin-top:-30px;box-shadow:0 10px 22px #FF2D7844;animation:pulseRing 2s infinite;line-height:1;transition:transform .25s cubic-bezier(.34,1.56,.64,1)}.nav-fab:active{transform:rotate(45deg) scale(.92)}.fab-plus{display:block;transition:transform .25s}.nav-fab:active .fab-plus{transform:rotate(45deg)}
 .modal{position:fixed;inset:0;background:rgba(26,26,46,.45);backdrop-filter:blur(4px);z-index:50;display:flex;align-items:flex-end;justify-content:center}.modal-sheet{background:#fff;width:100%;max-width:480px;border-radius:24px 24px 0 0;padding:14px 16px calc(18px + env(safe-area-inset-bottom));max-height:92vh;overflow:auto;animation:sheetUp .45s cubic-bezier(.34,1.56,.64,1) both}.sheet-handle{width:44px;height:5px;background:#FDE7F0;border-radius:999px;margin:0 auto 12px}.modal-sheet h3{margin:0 0 12px}.modal-sheet label{font-size:12px;font-weight:700;display:block;margin:10px 0 6px}.seg{display:grid;grid-template-columns:1fr 1fr;gap:8px}.seg button{padding:12px;border-radius:999px;border:1px solid #FDE7F0;background:#FFF5F9;font-weight:800}.seg button.active-thu{background:#D9F7E8;border-color:#00C853}.seg button.active-chi{background:#FFE0EE;border-color:#FF2D78}.modal-actions{display:flex;gap:8px;margin-top:14px}.flex-1{flex:1}.footer{text-align:center;font-size:11px;color:#B0A8B5;margin:18px 0 6px}
 @media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}
+
+/* ===== MAN HINH DANG NHAP (truoc day file CSS bi thieu phan nay) ===== */
+.login-screen{position:fixed;inset:0;z-index:100;display:flex;align-items:center;justify-content:center;padding:20px;background:linear-gradient(135deg,var(--pink),var(--violet))}
+.login-card{width:100%;max-width:360px;background:#fff;border-radius:26px;padding:26px 22px;text-align:center;box-shadow:0 20px 50px rgba(0,0,0,.25);animation:fadeUp .5s cubic-bezier(.34,1.56,.64,1) both}
+.login-logo{font-size:46px;margin-bottom:4px}
+.login-card h2{margin:0 0 4px;font-size:20px}
+.login-sub{color:var(--muted);font-size:13px;margin:0 0 16px}
+.pin-wrap{position:relative;margin-bottom:10px}
+.pin-wrap input{padding-right:48px;text-align:center;font-size:18px;letter-spacing:3px}
+.eye-btn{position:absolute;right:6px;top:50%;transform:translateY(-50%);border:0;background:none;font-size:18px;padding:6px 10px}
+.login-error{color:#FF1744;font-size:13px;font-weight:700;margin:6px 0 10px}
+@keyframes shake{0%,100%{transform:translateX(0)}20%,60%{transform:translateX(-8px)}40%,80%{transform:translateX(8px)}}
+.shake{animation:shake .4s}
+.remember{display:flex;gap:8px;align-items:center;justify-content:center;font-size:12px;color:var(--muted);margin-top:12px}
+.remember input{width:auto;padding:0}
+.login-hint{font-size:11px;color:var(--muted);line-height:1.5;margin:12px 0 0}
+body.locked{overflow:hidden}
+body.locked .app-shell,body.locked .bottom-nav{visibility:hidden}
+
+/* Edge tu them 1 con mat o o mat khau -> an di, chi giu con mat cua app */
+.pin-wrap input::-ms-reveal,.pin-wrap input::-ms-clear{display:none}

@@ -1,0 +1,38 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "1. Ap dung Dan-Code-Vao-Day",
+      "type": "process",
+      "command": "powershell",
+      "args": ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "${workspaceFolder}\\apply-fix.ps1"],
+      "group": { "kind": "build", "isDefault": true },
+      "presentation": { "reveal": "always", "panel": "shared", "clear": true, "focus": false },
+      "problemMatcher": []
+    },
+    {
+      "label": "2. Kiem tra thu (khong ghi gi)",
+      "type": "process",
+      "command": "powershell",
+      "args": ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "${workspaceFolder}\\apply-fix.ps1", "-DryRun"],
+      "presentation": { "reveal": "always", "panel": "shared", "clear": true, "focus": false },
+      "problemMatcher": []
+    },
+    {
+      "label": "3. Day len GitHub",
+      "type": "process",
+      "command": "powershell",
+      "args": ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "${workspaceFolder}\\apply-fix.ps1", "-Push", "-Msg", "${input:noiDung}"],
+      "presentation": { "reveal": "always", "panel": "shared", "clear": true, "focus": false },
+      "problemMatcher": []
+    }
+  ],
+  "inputs": [
+    {
+      "id": "noiDung",
+      "type": "promptString",
+      "description": "Ghi chu thay doi (khong dung dau nhay kep)",
+      "default": "cap nhat app"
+    }
+  ]
+}

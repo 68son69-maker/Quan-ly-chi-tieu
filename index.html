@@ -6,8 +6,11 @@
 <title>Quản Lý Chi Tiêu Gia Đình - Bản MoMo</title>
 <link rel="stylesheet" href="css/style.css">
 <link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="icon" href="icon-192.png">
 <meta name="theme-color" content="#E51E6B">
 <meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Chi Tiêu">
 </head>
@@ -25,12 +28,12 @@
     <p id="loginError" class="login-error hidden">❌ Sai mật khẩu, thử lại nhé!</p>
     <button class="btn w-full ripple" onclick="doLogin()">🔓 Mở app</button>
     <label class="remember"><input type="checkbox" id="rememberLogin"> Ghi nhớ trên máy này (không hỏi lại)</label>
-    <p class="login-hint">Mật khẩu mặc định: <b>123456</b><br>Vào Cài đặt → Đổi mật khẩu để đổi.</p>
+    <p class="login-hint">Quên mật khẩu? Hỏi Admin của gia đình nhé.</p>
   </div>
 </div>
 <div class="app-shell">
   <header class="topbar anim">
-    <div class="brand"><div class="logo">M</div><div><div class="brand-name">Chi Tiêu <span class="vip">MoMo VIP</span></div><div class="brand-sub">Quản lý thông minh • Tháng <span id="monthLabelTop"></span></div><div id="whoLogin" class="brand-sub" style="color:#FF2D78;font-weight:800"></div></div></div>
+    <div class="brand"><div class="logo">M</div><div><div class="brand-name">Chi Tiêu <span class="vip">MoMo VIP</span></div><div class="brand-sub">Quản lý thông minh • Tháng <span id="monthLabelTop"></span></div><div id="whoLogin" class="brand-sub" style="color:#FFF3B0;font-weight:800"></div></div></div>
     <div class="top-actions"><button class="icon-btn ripple" onclick="showTab('stats',document.querySelector('[data-tab=stats]'))">🔔<i class="dot"></i></button><div class="avatar">S</div></div>
   </header>
 
@@ -151,6 +154,7 @@
 </div>
 <script src="js/data.js"></script>
 <script src="js/app.js"></script>
+<script src="js/features.js"></script>
 <script>if('serviceWorker' in navigator){window.addEventListener('load',()=>{navigator.serviceWorker.register('./sw.js').catch(()=>{})})}</script>
 </body>
 </html>
